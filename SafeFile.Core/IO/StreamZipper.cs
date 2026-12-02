@@ -44,6 +44,51 @@ public sealed class StreamZipper
         }
     }
 
+    /// <summary>
+    /// Writes several files and folders into one ZIP archive, each at its root
+    /// under its own name. The names must be unique.
+    /// </summary>
+    internal static async Task WriteBundleZipStreamAsync(
+        IReadOnlyList<ZipSource> sources,
+        Stream destination,
+        CancellationToken cancellationToken = default,
+        Action<int>? bytesRead = null)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        ArgumentNullException.ThrowIfNull(destination);
+
+        using var zipArchive = new ZipArchive(destination, ZipArchiveMode.Create, leaveOpen: true);
+        foreach (var source in sources)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (source.Item is DirectoryInfo directory)
+            {
+                await AddDirectoryToZipAsync(
+                    zipArchive, directory, directory.Name, source.ExcludedFolders,
+                    bytesRead, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                var file = (FileInfo)source.Item;
+                await AddFileToZipAsync(
+                    zipArchive, file, file.Name, bytesRead, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    internal static long GetInputSize(IReadOnlyList<ZipSource> sources)
+    {
+        long totalBytes = 0;
+        foreach (var source in sources)
+        {
+            totalBytes = checked(totalBytes + (source.Item is DirectoryInfo directory
+                ? GetDirectoryInputSize(directory, source.ExcludedFolders)
+                : ((FileInfo)source.Item).Length));
+        }
+
+        return totalBytes;
+    }
+
     public static long GetInputSize(string folderPath)
     {
         ArgumentNullException.ThrowIfNull(folderPath);
@@ -82,22 +127,8 @@ public sealed class StreamZipper
                 ? file.Name
                 : $"{entryPrefix}/{file.Name}";
 
-            var entry = zipArchive.CreateEntry(entryName);
-            using (var stream = file.OpenRead())
-            using (var entryStream = entry.Open())
-            {
-                var buffer = new byte[81_920];
-                while (true)
-                {
-                    var read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
-                    if (read == 0)
-                        break;
-
-                    await entryStream.WriteAsync(
-                        buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-                    bytesRead?.Invoke(read);
-                }
-            }
+            await AddFileToZipAsync(
+                zipArchive, file, entryName, bytesRead, cancellationToken).ConfigureAwait(false);
         }
 
         var subDirectories = directory.GetDirectories();
@@ -114,6 +145,29 @@ public sealed class StreamZipper
             await AddDirectoryToZipAsync(
                 zipArchive, subDir, newPrefix, excludedFolders,
                 bytesRead, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task AddFileToZipAsync(
+        ZipArchive zipArchive,
+        FileInfo file,
+        string entryName,
+        Action<int>? bytesRead,
+        CancellationToken cancellationToken)
+    {
+        var entry = zipArchive.CreateEntry(entryName);
+        using var stream = file.OpenRead();
+        using var entryStream = entry.Open();
+        var buffer = new byte[81_920];
+        while (true)
+        {
+            var read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+                break;
+
+            await entryStream.WriteAsync(
+                buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+            bytesRead?.Invoke(read);
         }
     }
 

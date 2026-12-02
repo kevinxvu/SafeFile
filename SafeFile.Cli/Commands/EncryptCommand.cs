@@ -16,7 +16,19 @@ internal static class EncryptCommand
     private static readonly Argument<string[]> Sources = new("sources")
     {
         Description = "Files and/or folders to encrypt.",
-        Arity = ArgumentArity.OneOrMore
+        Arity = ArgumentArity.ZeroOrMore
+    };
+
+    private static readonly Option<string?> SourcesFrom = new("--sources-from")
+    {
+        Description = "Read further sources from a UTF-8 file, one path per line.",
+        HelpName = "FILE"
+    };
+
+    private static readonly Option<string?> Bundle = new("--bundle")
+    {
+        Description = "Put all sources into one zip vault with this name.",
+        HelpName = "NAME"
     };
 
     private static readonly Option<string?> Output = new("--output", "-o")
@@ -72,7 +84,7 @@ internal static class EncryptCommand
     {
         var command = new Command("encrypt", "Encrypt files and folders into .safe vaults.")
         {
-            Sources, Output, Mode, NameMode, Exclude, Overwrite,
+            Sources, SourcesFrom, Bundle, Output, Mode, NameMode, Exclude, Overwrite,
             ChunkSizeMb, Argon2MemoryKb, Argon2Iterations, Argon2Parallelism
         };
         PasswordOptions.AddTo(command);
@@ -86,7 +98,12 @@ internal static class EncryptCommand
         string Destination,
         long Size,
         int FileCount,
-        IReadOnlyCollection<string> Excluded);
+        IReadOnlyCollection<string> Excluded)
+    {
+        /// <summary>The sources of a bundle; <see cref="Source"/> is then the vault to create.</summary>
+        public IReadOnlyList<string> Bundled { get; init; } = [];
+        public string BundleName { get; init; } = "";
+    }
 
     private static async Task<int> RunAsync(CliContext ctx)
     {
@@ -100,12 +117,15 @@ internal static class EncryptCommand
         var nameMode = Enum.Parse<OutputFileNameMode>(parse.GetValue(NameMode)!, ignoreCase: true);
         var overwrite = parse.GetValue(Overwrite);
         var outputDirectory = PathUtil.Normalize(parse.GetValue(Output) ?? Environment.CurrentDirectory);
-        var sources = PathUtil.ResolveExisting(parse.GetValue(Sources)!);
+        var bundle = BundleName(parse);
+        var sources = PathUtil.ResolveExisting(RequestedSources(parse));
         var excluded = PathUtil.ValidateExclusions(
             parse.GetValue(Exclude), sources.Where(Directory.Exists).ToArray());
 
         var jobs = await Task.Run(
-            () => sources.Select(source => BuildJob(source, outputDirectory, perFileFolders, excluded, ct)).ToList(),
+            () => bundle is null
+                ? sources.Select(source => BuildJob(source, outputDirectory, perFileFolders, excluded, ct)).ToList()
+                : [BuildBundleJob(bundle, sources, outputDirectory, excluded, ct)],
             ct).ConfigureAwait(false);
 
         var tracker = new ProgressTracker(reporter, Operation, "bytes", "encrypting")
@@ -212,7 +232,12 @@ internal static class EncryptCommand
         var encryptor = new FileEncryptor(settings.MaxThreads, progress, settings);
         try
         {
-            var output = job.Kind == "file"
+            var output = job.Bundled.Count > 0
+                ? await encryptor.EncryptBundleZipAsync(
+                    job.Bundled, job.BundleName, job.Destination, passwordBytes,
+                    settings.GetChunkSizeBytes(), settings.GetKdfParameters(),
+                    nameMode, ctx.CancellationToken, overwrite, job.Excluded).ConfigureAwait(false)
+                : job.Kind == "file"
                 ? await encryptor.EncryptFileAsync(
                     job.Source, job.Destination, passwordBytes,
                     settings.GetChunkSizeBytes(), settings.GetKdfParameters(),
@@ -391,6 +416,56 @@ internal static class EncryptCommand
                 size, files.Count, folderExcluded)
             : new Job("zip", source, Path.Combine(outputDirectory, name + ".safe"),
                 size, 1, folderExcluded);
+    }
+
+    private static string[] RequestedSources(ParseResult parse)
+    {
+        var sources = new List<string>(parse.GetValue(Sources) ?? []);
+        if (parse.GetValue(SourcesFrom) is { } listFile)
+        {
+            if (!File.Exists(listFile))
+                throw new CliException("not_found", $"Source list not found: {listFile}");
+            sources.AddRange(File.ReadAllLines(listFile).Where(line => line.Length > 0));
+        }
+        if (sources.Count == 0)
+            throw new CliException("invalid_argument", "Give at least one source.", ExitCodes.InvalidUsage);
+        return [.. sources];
+    }
+
+    /// <summary>The name given to --bundle without a ".safe" ending, or null without the option.</summary>
+    private static string? BundleName(ParseResult parse)
+    {
+        var value = parse.GetValue(Bundle);
+        if (value is null)
+            return null;
+        var name = value.EndsWith(".safe", StringComparison.OrdinalIgnoreCase) ? value[..^5] : value;
+        if (string.IsNullOrWhiteSpace(name) || name is "." or ".." ||
+            name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            throw new CliException("invalid_argument", "--bundle needs a plain file name.", ExitCodes.InvalidUsage);
+        if (parse.GetValue(Mode) == "perfile")
+            throw new CliException("invalid_argument", "--bundle cannot be used with --mode perfile.", ExitCodes.InvalidUsage);
+        return name;
+    }
+
+    private static Job BuildBundleJob(
+        string name,
+        IReadOnlyList<string> sources,
+        string outputDirectory,
+        IReadOnlyList<string> excluded,
+        CancellationToken ct)
+    {
+        var size = sources.Sum(source => File.Exists(source)
+            ? new FileInfo(source).Length
+            : PathUtil.EnumerateRegularFiles(
+                    new DirectoryInfo(source),
+                    excluded.Where(path => PathUtil.IsUnder(source, path)).ToArray(), ct)
+                .Sum(file => file.Length));
+        var destination = Path.Combine(outputDirectory, name + ".safe");
+        return new Job("zip", destination, destination, size, 1, excluded)
+        {
+            Bundled = sources,
+            BundleName = name
+        };
     }
 
     private static void ApplyOverrides(ParseResult parse, AppSettings settings)

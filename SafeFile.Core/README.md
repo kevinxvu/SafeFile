@@ -266,6 +266,12 @@ source folder → ZipArchive → bounded Pipe → crypto pipeline → one .safe
 
 No plaintext ZIP is written during encryption.
 
+`EncryptBundleZipAsync` makes the same kind of vault from several files and
+folders: pass the source paths and a bundle name (a plain file name). Each source
+sits at the root of the ZIP under its own name, so names must differ, ignoring
+case. The destination may not be one of the sources or lie inside a source
+folder. `DecryptFolderZipAsync` decrypts it like any ZIP vault.
+
 ### 4.4 Decrypt a ZIP folder vault
 
 ```csharp
