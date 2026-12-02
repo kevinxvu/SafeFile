@@ -60,6 +60,9 @@ safefile encrypt report.pdf photos -o D:\Vaults
 # Decrypt everything under D:\Vaults, keeping the folder layout
 safefile decrypt D:\Vaults -o D:\Restored
 
+# Put several files and folders into one vault, D:\Vaults\trip.safe
+safefile encrypt notes.txt photos --bundle trip -o D:\Vaults
+
 # Check a password without decrypting
 safefile verify D:\Vaults
 
@@ -107,10 +110,21 @@ safefile encrypt <sources>... [options]
 
 `sources` can mix files and folders.
 
+With `--bundle NAME`, all sources go into **one** zip vault,
+`<output>/NAME.safe`. Each source sits at the root of the ZIP under its own
+name, so two sources cannot share a name (case is ignored). Decrypting gives a
+folder `NAME` with those items. `--mode perfile` cannot be combined with it,
+and a failure on any source fails the whole vault.
+
+`--sources-from FILE` reads further sources from a UTF-8 text file, one path
+per line, for selections too long for a command line.
+
 | Option | Default | Description |
 | --- | --- | --- |
 | `-o`, `--output DIR` | current directory | Output folder (created if missing) |
 | `--mode zip\|perfile` | `zip` | How folders are encrypted |
+| `--bundle NAME` | | Put all sources into one zip vault (a trailing `.safe` is optional) |
+| `--sources-from FILE` | | Read further sources from a file, one per line |
 | `--name-mode none\|aes\|sha256\|md5` | `none` | Protect output file names |
 | `--exclude DIR` | | Sub-folder of a source folder to skip; repeatable |
 | `--overwrite` | off | Overwrite existing output files |
@@ -127,6 +141,7 @@ Outputs, identical to the desktop app:
 | file `a.pdf` | | `<output>/a.pdf.safe` |
 | folder `photos` | `zip` | `<output>/photos.safe` (one vault) |
 | folder `photos` | `perfile` | `<output>/photos_encrypted/…` (one vault per file, same layout) |
+| any sources, `--bundle trip` | | `<output>/trip.safe` (one vault) |
 
 With `--name-mode sha256` or `md5`, vault names become hashes of the original
 name; with `aes` they become an encrypted name. The original name is always
@@ -372,7 +387,7 @@ An `encrypt` start event looks like this:
 
 | Field | Description |
 | --- | --- |
-| `path` | Source file/folder (encrypt) or vault (decrypt/verify/info) |
+| `path` | Source file/folder (encrypt; with `--bundle`, the vault to create) or vault (decrypt/verify/info) |
 | `kind` | encrypt: `file`, `zip`, `perfile`; decrypt: vault mode `file`, `zip`, `perfile` |
 | `parent` | For files inside a `perfile` folder: the source folder; otherwise `null` |
 | `status` | `succeeded`, `failed`, or (perfile folder summary) `completed_with_errors` |

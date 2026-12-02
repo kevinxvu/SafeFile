@@ -69,12 +69,129 @@ public sealed class FileEncryptor
         ValidateOutputFileNameMode(outputFileNameMode);
         var excludedFolders = ExcludedFolderMatcher.Create(
             sourceFolderPath, excludedFolderPaths);
-        var actualDestinationPath = destinationPath;
-        var destinationOpened = false;
 
         var folderName = Path.GetFileName(Path.TrimEndingDirectorySeparator(sourceFolderPath));
-        var encryptedFileName = System.Text.Encoding.UTF8.GetBytes(folderName + ".zip");
-        var estimatedInputBytes = StreamZipper.GetInputSize(sourceFolderPath, excludedFolders);
+        return await EncryptZipVaultAsync(
+            folderName + ".zip",
+            StreamZipper.GetInputSize(sourceFolderPath, excludedFolders),
+            (stream, bytesRead, token) => StreamZipper.WriteZipStreamAsync(
+                sourceFolderPath, stream, excludedFolders, token, bytesRead),
+            destinationPath, passwordBytes, chunkSizeBytes, kdfParams, outputFileNameMode,
+            cancellationToken, overwriteExisting).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Encrypts several files and folders into one zip-mode vault. Each source
+    /// is stored at the root of the ZIP under its own name, so the names must
+    /// differ. Decrypting gives a folder with those items.
+    /// </summary>
+    /// <param name="bundleName">Name stored in the vault; the folder it decrypts to by default.</param>
+    public async Task<string> EncryptBundleZipAsync(
+        IReadOnlyList<string> sourcePaths,
+        string bundleName,
+        string destinationPath,
+        byte[] passwordBytes,
+        int chunkSizeBytes = 1_048_576,
+        Argon2Parameters? kdfParams = null,
+        OutputFileNameMode outputFileNameMode = OutputFileNameMode.None,
+        CancellationToken cancellationToken = default,
+        bool overwriteExisting = false,
+        IReadOnlyCollection<string>? excludedFolderPaths = null)
+    {
+        ArgumentNullException.ThrowIfNull(sourcePaths);
+        ArgumentException.ThrowIfNullOrWhiteSpace(bundleName);
+        ArgumentNullException.ThrowIfNull(destinationPath);
+        ArgumentNullException.ThrowIfNull(passwordBytes);
+
+        ValidatePasswordForEncryption(passwordBytes);
+
+        if (sourcePaths.Count == 0)
+            throw new ArgumentException("At least one source is required.", nameof(sourcePaths));
+        if (bundleName != Path.GetFileName(bundleName) || bundleName is "." or "..")
+            throw new ArgumentException("The bundle name must be a plain file name.", nameof(bundleName));
+        ValidateChunkSize(chunkSizeBytes);
+        _pipeline.ValidateMemoryBudget(chunkSizeBytes);
+        ValidateOutputFileNameMode(outputFileNameMode);
+
+        var sources = CreateBundleSources(sourcePaths, destinationPath, excludedFolderPaths ?? []);
+        return await EncryptZipVaultAsync(
+            bundleName + ".zip",
+            StreamZipper.GetInputSize(sources),
+            (stream, bytesRead, token) => StreamZipper.WriteBundleZipStreamAsync(
+                sources, stream, token, bytesRead),
+            destinationPath, passwordBytes, chunkSizeBytes, kdfParams, outputFileNameMode,
+            cancellationToken, overwriteExisting).ConfigureAwait(false);
+    }
+
+    private static List<ZipSource> CreateBundleSources(
+        IReadOnlyList<string> sourcePaths,
+        string destinationPath,
+        IReadOnlyCollection<string> excludedFolderPaths)
+    {
+        // Names are compared without case: they must also be able to sit in one folder on Windows.
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var sources = new List<ZipSource>(sourcePaths.Count);
+        var excludedUsed = 0;
+        foreach (var path in sourcePaths)
+        {
+            var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+            FileSystemInfo item;
+            ExcludedFolderMatcher? excluded = null;
+            if (Directory.Exists(full))
+            {
+                item = new DirectoryInfo(full);
+                if (IsReparsePoint(item))
+                    throw new IOException("A bundled folder cannot be a symbolic link, junction, or reparse point.");
+                EnsureDestinationOutsideSourceFolder(full, destinationPath);
+                var below = excludedFolderPaths.Where(folder => IsBelow(full, folder)).ToArray();
+                excludedUsed += below.Length;
+                excluded = ExcludedFolderMatcher.Create(full, below);
+            }
+            else if (File.Exists(full))
+            {
+                item = new FileInfo(full);
+                EnsureDistinctPaths(full, destinationPath);
+            }
+            else
+            {
+                throw new FileNotFoundException($"Source not found: {full}");
+            }
+
+            if (string.IsNullOrEmpty(item.Name) || Path.GetPathRoot(full) == full)
+                throw new ArgumentException("The root of a drive cannot be bundled.", nameof(sourcePaths));
+            if (!names.Add(item.Name))
+                throw new ArgumentException($"Two sources of a bundle have the same name: {item.Name}", nameof(sourcePaths));
+            sources.Add(new ZipSource(item, excluded));
+        }
+
+        if (excludedUsed < excludedFolderPaths.Count)
+            throw new ArgumentException("Every excluded folder must be inside a source folder.", nameof(excludedFolderPaths));
+        return sources;
+    }
+
+    private static bool IsBelow(string folder, string path)
+    {
+        var relative = Path.GetRelativePath(folder, Path.GetFullPath(path));
+        return relative != "." && relative != ".." && !Path.IsPathRooted(relative) &&
+               !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) &&
+               !relative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal);
+    }
+
+    private async Task<string> EncryptZipVaultAsync(
+        string zipName,
+        long estimatedInputBytes,
+        Func<Stream, Action<int>, CancellationToken, Task> writeZip,
+        string destinationPath,
+        byte[] passwordBytes,
+        int chunkSizeBytes,
+        Argon2Parameters? kdfParams,
+        OutputFileNameMode outputFileNameMode,
+        CancellationToken cancellationToken,
+        bool overwriteExisting)
+    {
+        var actualDestinationPath = destinationPath;
+        var destinationOpened = false;
+        var encryptedFileName = System.Text.Encoding.UTF8.GetBytes(zipName);
         long sourceBytesRead = 0;
         _progress?.Report(0);
         var masterKey = Array.Empty<byte>();
@@ -137,9 +254,8 @@ public sealed class FileEncryptor
                 using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 var pipeToken = linkedCts.Token;
                 var zipProducerTask = ProduceZipToPipeAsync(
-                    sourceFolderPath,
+                    writeZip,
                     pipe.Writer,
-                    excludedFolders,
                     bytesRead =>
                     {
                         var processedBytes = Interlocked.Add(ref sourceBytesRead, bytesRead);
@@ -1350,9 +1466,8 @@ public sealed class FileEncryptor
     }
 
     private static async Task ProduceZipToPipeAsync(
-        string sourceFolderPath,
+        Func<Stream, Action<int>, CancellationToken, Task> writeZip,
         PipeWriter writer,
-        ExcludedFolderMatcher excludedFolders,
         Action<int> bytesRead,
         CancellationToken cancellationToken)
     {
@@ -1360,12 +1475,7 @@ public sealed class FileEncryptor
         try
         {
             await using var pipeStream = writer.AsStream(leaveOpen: true);
-            await StreamZipper.WriteZipStreamAsync(
-                sourceFolderPath,
-                pipeStream,
-                excludedFolders,
-                cancellationToken,
-                bytesRead).ConfigureAwait(false);
+            await writeZip(pipeStream, bytesRead, cancellationToken).ConfigureAwait(false);
             await pipeStream.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
