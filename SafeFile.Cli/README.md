@@ -63,6 +63,9 @@ safefile decrypt D:\Vaults -o D:\Restored
 # Put several files and folders into one vault, D:\Vaults\trip.safe
 safefile encrypt notes.txt photos --bundle trip -o D:\Vaults
 
+# Write a large file in parts of at most 4 GB (for a FAT32 USB stick)
+safefile encrypt movie.mkv --volume-size 4000m -o E:\
+
 # Check a password without decrypting
 safefile verify D:\Vaults
 
@@ -119,6 +122,18 @@ and a failure on any source fails the whole vault.
 `--sources-from FILE` reads further sources from a UTF-8 text file, one path
 per line, for selections too long for a command line.
 
+With `--volume-size SIZE`, each file or zip vault is written in parts of at
+most `SIZE`: `NAME.safe.001`, `NAME.safe.002`, … (always from `.001`, even when
+one part is enough). The parts are the bytes of an ordinary vault cut between
+chunk records, so a part may be a little smaller than `SIZE`, and joining them
+in order (`copy /b NAME.safe.001+NAME.safe.002 NAME.safe`) gives a vault that
+any version opens. `SIZE` is in bytes or with `k`, `m` or `g` (binary units)
+and must be at least the chunk size plus 64 KB (1088k with 1 MB chunks). It
+cannot be combined with `--mode perfile`. An existing `NAME.safe` or any
+existing part counts as an existing output; with `--overwrite`, parts left over
+from the replaced vault are deleted once the new one is written. The desktop
+app does not read parts yet: join them first.
+
 | Option | Default | Description |
 | --- | --- | --- |
 | `-o`, `--output DIR` | current directory | Output folder (created if missing) |
@@ -128,6 +143,7 @@ per line, for selections too long for a command line.
 | `--name-mode none\|aes\|sha256\|md5` | `none` | Protect output file names |
 | `--exclude DIR` | | Sub-folder of a source folder to skip; repeatable |
 | `--overwrite` | off | Overwrite existing output files |
+| `--volume-size SIZE` | | Write each vault in parts of at most `SIZE` (`700m`, `4g`, bytes) |
 | `--chunk-size-mb N` | setting | Chunk size, 1-16 MB |
 | `--argon2-memory-kb N` | setting | Argon2id memory |
 | `--argon2-iterations N` | setting | Argon2id iterations |
@@ -142,6 +158,7 @@ Outputs, identical to the desktop app:
 | folder `photos` | `zip` | `<output>/photos.safe` (one vault) |
 | folder `photos` | `perfile` | `<output>/photos_encrypted/…` (one vault per file, same layout) |
 | any sources, `--bundle trip` | | `<output>/trip.safe` (one vault) |
+| file or folder, `--volume-size` | `zip` | `<output>/a.pdf.safe.001`, `.002`, … |
 
 With `--name-mode sha256` or `md5`, vault names become hashes of the original
 name; with `aes` they become an encrypted name. The original name is always
@@ -156,6 +173,12 @@ safefile decrypt <sources>... [options]
 `sources` are `.safe` files and/or folders. Folders are searched recursively
 for `*.safe` files, and each vault is written to the matching relative folder
 under the output.
+
+A vault in parts is given, and found, by its first part `NAME.safe.001`; the
+other parts are read from the same folder. A later part (`.002`, …) is refused
+as a source. If a part is missing, the vault fails with `missing_volume`
+before anything is written. `verify` fails the same way, and `info` names the
+missing part. The same applies to `verify` and `info`.
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -334,6 +357,7 @@ its `exitCode` equals the process exit code.
 | `totalItems` | Number of items counted in `succeeded`/`failed` |
 | `outputDirectory` | Resolved output folder (encrypt/decrypt) |
 | `sources` | encrypt: `[{path, kind, sizeBytes, fileCount, destination}]` |
+| `volumeSizeBytes` | encrypt: the `--volume-size` in bytes, or `null` (then `destination` is the first part) |
 | `vaults` | decrypt: `[{path, sizeBytes, relativeDirectory, mode, valid}]` |
 | `nameMode` | encrypt: name protection mode |
 | `root`, `mode`, `protectedCount`, `clearCount`, `conflictCount` | folder-names |
@@ -391,7 +415,8 @@ An `encrypt` start event looks like this:
 | `kind` | encrypt: `file`, `zip`, `perfile`; decrypt: vault mode `file`, `zip`, `perfile` |
 | `parent` | For files inside a `perfile` folder: the source folder; otherwise `null` |
 | `status` | `succeeded`, `failed`, or (perfile folder summary) `completed_with_errors` |
-| `output` | Created file or folder, or `null` |
+| `output` | Created file or folder, or `null`; for a vault in parts, its first part |
+| `volumes` | encrypt with `--volume-size`: every part written, in order |
 | `errorCode` / `error` | Set when the item failed |
 | `succeeded` / `failed` | perfile folder summary only |
 
@@ -401,7 +426,9 @@ folder gets a summary `item` with `kind: "perfile"`.
 `verify` and `info` items also carry `sizeBytes`, `lastModifiedUtc`, `header`
 (`version`, `mode`, `nameMode`, `chunkSizeBytes`, `kdf`), `passwordValid`
 (`true`, `false`, or `null` when not checked), `originalName`, and
-`encryptionAlgorithm`.
+`encryptionAlgorithm`. For a vault in parts, `sizeBytes` is the size of all
+parts found, `volumes` their number, and `missingVolume` the path of the first
+part missing (a gap, or a last part that does not end the vault), else `null`.
 
 ### 7.5 `warning` and `error`
 
@@ -461,6 +488,7 @@ failure, for example 3 when every vault had a wrong password.
 | `invalid_exclusion` | `--exclude` not inside a source folder, missing, or a link |
 | `invalid_argument` | Invalid option value |
 | `invalid_data` | Corrupted or truncated data |
+| `missing_volume` | A part of a vault in parts is missing |
 | `no_vaults` | No `.safe` files found in the sources |
 | `no_manifest` | `folder-names decrypt` on a root without a manifest |
 | `io_error`, `access_denied` | File-system errors |

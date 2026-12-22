@@ -1,4 +1,5 @@
 using SafeFile.Core.Format;
+using SafeFile.Core.IO;
 
 namespace SafeFile.Cli.Infrastructure;
 
@@ -8,7 +9,14 @@ internal sealed record ScannedVault(
     long Length,
     DateTime LastWriteTimeUtc,
     VaultHeader? Header,
-    string? HeaderError);
+    string? HeaderError)
+{
+    /// <summary>How many parts were found, for a vault in parts (<c>x.safe.001</c>).</summary>
+    public int? Volumes { get; init; }
+
+    /// <summary>The first part found missing, for a vault in parts that is not complete.</summary>
+    public string? MissingVolume { get; init; }
+}
 
 /// <summary>
 /// Finds .safe vaults the same way the desktop Decrypt page does: files are
@@ -34,7 +42,14 @@ internal static class VaultScanner
                     vaults.Add(Read(file, relative == "." ? "" : relative));
                 }
             }
-            else if (string.Equals(System.IO.Path.GetExtension(input), ".safe", StringComparison.OrdinalIgnoreCase) &&
+            else if (VaultVolumes.TryParsePart(input, out _, out var number) && number > 1)
+            {
+                throw new CliException(
+                    "invalid_argument",
+                    $"Not the first part of a vault; give the part that ends in .001: {input}",
+                    ExitCodes.InvalidUsage);
+            }
+            else if (IsVaultFileName(input) &&
                      !PathUtil.IsExcluded(input, excluded))
             {
                 vaults.Add(Read(input, ""));
@@ -56,9 +71,10 @@ internal static class VaultScanner
         CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        foreach (var file in directory.EnumerateFiles("*.safe"))
+        foreach (var file in directory.EnumerateFiles("*.safe*"))
         {
-            if ((file.Attributes & FileAttributes.ReparsePoint) == 0 &&
+            if (IsVaultFileName(file.Name) &&
+                (file.Attributes & FileAttributes.ReparsePoint) == 0 &&
                 !PathUtil.IsExcluded(file.FullName, excluded))
                 yield return file.FullName;
         }
@@ -73,6 +89,11 @@ internal static class VaultScanner
         }
     }
 
+    /// <summary>A vault file (<c>x.safe</c>) or the first part of a vault in parts (<c>x.safe.001</c>).</summary>
+    private static bool IsVaultFileName(string path) =>
+        string.Equals(System.IO.Path.GetExtension(path), ".safe", StringComparison.OrdinalIgnoreCase) ||
+        VaultVolumes.IsFirstPart(path);
+
     private static ScannedVault Read(string path, string relativeDirectory)
     {
         VaultHeader? header = null;
@@ -85,6 +106,16 @@ internal static class VaultScanner
         catch (Exception ex)
         {
             error = ex.Message;
+        }
+
+        if (VaultVolumes.IsFirstPart(path))
+        {
+            var set = VaultVolumes.Inspect(path);
+            return new ScannedVault(path, relativeDirectory, set.TotalLength, set.LastWriteTimeUtc, header, error)
+            {
+                Volumes = set.Parts.Count,
+                MissingVolume = set.MissingPart
+            };
         }
 
         var info = new FileInfo(path);
