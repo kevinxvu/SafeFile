@@ -427,7 +427,7 @@ folder gets a summary `item` with `kind: "perfile"`.
 (`version`, `mode`, `nameMode`, `chunkSizeBytes`, `kdf`), `passwordValid`
 (`true`, `false`, or `null` when not checked), `originalName`, and
 `encryptionAlgorithm`. For a vault in parts, `sizeBytes` is the size of all
-parts found, `volumes` their number, and `missingVolume` the path of the first
+parts found, `volumeCount` their number, and `missingVolume` the path of the first
 part missing (a gap, or a last part that does not end the vault), else `null`.
 
 ### 7.5 `warning` and `error`

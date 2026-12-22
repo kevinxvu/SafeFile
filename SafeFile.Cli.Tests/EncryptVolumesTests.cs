@@ -40,7 +40,7 @@ public sealed class EncryptVolumesTests : IDisposable
         var info = await RunAsync("info", vaults);
         var described = Assert.Single(info.Items);
         Assert.Equal(first, described.GetProperty("path").GetString());
-        Assert.Equal(3, described.GetProperty("volumes").GetInt32());
+        Assert.Equal(3, described.GetProperty("volumeCount").GetInt32());
         Assert.Equal(JsonValueKind.Null, Kind(described, "missingVolume"));
         Assert.Equal(volumes.Sum(v => new FileInfo(v!).Length), described.GetProperty("sizeBytes").GetInt64());
 

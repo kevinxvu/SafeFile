@@ -134,7 +134,7 @@ internal static class VaultInfoCommands
                     ("status", error is null ? "succeeded" : "failed"),
                     ("sizeBytes", vault.Length),
                     ("lastModifiedUtc", vault.LastWriteTimeUtc.ToString("O")),
-                    ("volumes", vault.Volumes),
+                    ("volumeCount", vault.Volumes),
                     ("missingVolume", vault.MissingVolume),
                     ("header", vault.Header is null ? null : VaultScanner.DescribeHeader(vault.Header)),
                     ("passwordValid", passwordOk),
