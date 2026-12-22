@@ -115,6 +115,9 @@ internal static class DecryptCommand
                 {
                     if (vault.Header is null)
                         throw new CliException("invalid_vault", vault.HeaderError ?? "Invalid vault header.");
+                    if (vault.MissingVolume is { } missing)
+                        throw new CliException("missing_volume",
+                            $"A part of the vault is missing: {Path.GetFileName(missing)}");
 
                     var output = await DecryptVaultAsync(vault, outputRoot, passwordBytes, overwrite, ctx,
                         new SyncProgress<double>(tracker.Gate, value =>

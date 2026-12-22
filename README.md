@@ -95,6 +95,7 @@ Documents/SafeFile/
 
 `safefile` (the `SafeFile.Cli` project) runs the same engine from a terminal or
 script: `encrypt`, `decrypt`, `verify`, `info`, `folder-names`, and `genpass`.
+It can also write a vault in parts (`--volume-size`) for size-limited media.
 It reports percent, speed, and ETA like the app, and `--json` emits NDJSON
 events for integrations. See the **[SafeFile CLI Guide](SafeFile.Cli/README.md)**.
 

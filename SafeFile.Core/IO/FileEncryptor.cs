@@ -44,6 +44,13 @@ public sealed class FileEncryptor
     /// </summary>
     public bool DeleteIncompleteDecryptionOutput { get; init; }
 
+    /// <summary>
+    /// When set, File and Zip vaults are written as parts of at most this many
+    /// bytes: name.safe.001, name.safe.002, ... (see <see cref="VaultVolumes"/>).
+    /// PerFile vaults cannot be written in parts.
+    /// </summary>
+    public long? VolumeSizeBytes { get; init; }
+
     public async Task<string> EncryptFolderZipAsync(
         string sourceFolderPath,
         string destinationPath,
@@ -189,8 +196,10 @@ public sealed class FileEncryptor
         CancellationToken cancellationToken,
         bool overwriteExisting)
     {
+        ValidateVolumeSize(chunkSizeBytes);
         var actualDestinationPath = destinationPath;
         var destinationOpened = false;
+        VolumeWriteStream? volumeOutput = null;
         var encryptedFileName = System.Text.Encoding.UTF8.GetBytes(zipName);
         long sourceBytesRead = 0;
         _progress?.Report(0);
@@ -223,9 +232,8 @@ public sealed class FileEncryptor
                     effectiveKdfParams,
                     outputFileNameMode);
 
-            var destinationMode = overwriteExisting ? FileMode.Create : FileMode.CreateNew;
-            using var destStream = new FileStream(
-                actualDestinationPath, destinationMode, FileAccess.Write, FileShare.None);
+            using var destStream = OpenVaultOutput(actualDestinationPath, overwriteExisting, allowVolumes: true);
+            volumeOutput = destStream as VolumeWriteStream;
             destinationOpened = true;
             var passwordChecksum = PasswordValidator.ComputeChecksum(masterKey, salt);
             var header = new VaultHeader
@@ -348,10 +356,7 @@ public sealed class FileEncryptor
         catch (Exception ex)
         {
             if (destinationOpened)
-                TryDeleteFile(
-                    actualDestinationPath,
-                    FileCleanupKind.IncompleteEncryptionOutput,
-                    ex is OperationCanceledException);
+                DeleteIncompleteVault(actualDestinationPath, volumeOutput, ex is OperationCanceledException);
 
             throw;
         }
@@ -361,7 +366,9 @@ public sealed class FileEncryptor
                 CryptographicOperations.ZeroMemory(masterKey);
         }
 
-        return actualDestinationPath;
+        return volumeOutput is null
+            ? actualDestinationPath
+            : FinishVolumes(actualDestinationPath, volumeOutput, overwriteExisting);
     }
 
     public async Task DecryptFolderZipAsync(
@@ -385,7 +392,7 @@ public sealed class FileEncryptor
         var destinationCreated = false;
         try
         {
-            using var sourceStream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var sourceStream = VaultVolumes.OpenRead(sourcePath);
 
             var header = VaultHeader.ReadFrom(sourceStream);
             if (header.Mode != VaultMode.Zip)
@@ -451,7 +458,7 @@ public sealed class FileEncryptor
                         }
 
                         if (!sawLastChunk)
-                            throw new InvalidDataException("Vault is truncated or has no final data chunk.");
+                            throw VaultVolumes.Truncated(sourceStream, "Vault is truncated or has no final data chunk.");
 
                         tempZipStream.Position = 0;
                         await ExtractFolderPreservingPartialOutputAsync(
@@ -525,8 +532,7 @@ public sealed class FileEncryptor
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        using var sourceStream = new FileStream(
-            sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var sourceStream = VaultVolumes.OpenRead(sourcePath);
         var header = VaultHeader.ReadFrom(sourceStream);
         var masterKey = await KdfDerivation.DeriveKeyAsync(
             passwordBytes,
@@ -564,7 +570,7 @@ public sealed class FileEncryptor
                 return new VaultMetadata(
                     fileInfo.FullName,
                     originalFileName,
-                    fileInfo.Length,
+                    sourceStream.Length,
                     fileInfo.LastWriteTimeUtc,
                     header.Version,
                     header.Mode,
@@ -595,6 +601,8 @@ public sealed class FileEncryptor
             throw new ArgumentException("Password cannot be empty.", nameof(passwordBytes));
 
         var fileName = Path.GetFileName(encryptedOutputFileName);
+        if (VaultVolumes.TryParsePart(fileName, out var vaultFileName, out _))
+            fileName = vaultFileName;
         if (!fileName.EndsWith(".safe", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Encrypted output filename must end with .safe.");
 
@@ -693,6 +701,8 @@ public sealed class FileEncryptor
     {
         ArgumentNullException.ThrowIfNull(sourceFolderPath);
         ArgumentNullException.ThrowIfNull(destinationFolderPath);
+        if (VolumeSizeBytes is not null)
+            throw new ArgumentException("PerFile vaults cannot be written in parts.");
         ArgumentNullException.ThrowIfNull(passwordBytes);
 
         if (!Directory.Exists(sourceFolderPath))
@@ -877,6 +887,9 @@ public sealed class FileEncryptor
         var fileInfo = new FileInfo(sourcePath);
         var originalFileName = fileInfo.Name;
         var encryptedFileName = System.Text.Encoding.UTF8.GetBytes(originalFileName);
+        var useVolumes = VolumeSizeBytes is not null && vaultMode == VaultMode.File;
+        if (useVolumes)
+            ValidateVolumeSize(chunkSizeBytes);
         var actualDestinationPath = outputFileNameMode switch
         {
             OutputFileNameMode.Sha256 => GetSha256VaultPath(destinationPath, encryptedFileName),
@@ -904,6 +917,7 @@ public sealed class FileEncryptor
         var fileSize = sourceStream.Length;
         var masterKey = Array.Empty<byte>();
         var destinationOpened = false;
+        VolumeWriteStream? volumeOutput = null;
 
         try
         {
@@ -930,12 +944,11 @@ public sealed class FileEncryptor
                     outputFileNameMode);
 
             EnsureDistinctPaths(sourcePath, actualDestinationPath);
-            var destinationMode = overwriteExisting ? FileMode.Create : FileMode.CreateNew;
-            FileStream destStream;
+            Stream destStream;
             try
             {
-                destStream = new FileStream(
-                    actualDestinationPath, destinationMode, FileAccess.Write, FileShare.None);
+                destStream = OpenVaultOutput(actualDestinationPath, overwriteExisting, useVolumes);
+                volumeOutput = destStream as VolumeWriteStream;
             }
             catch (IOException ex) when (
                 !overwriteExisting && File.Exists(actualDestinationPath))
@@ -1012,10 +1025,7 @@ public sealed class FileEncryptor
         catch (Exception ex)
         {
             if (destinationOpened)
-                TryDeleteFile(
-                    actualDestinationPath,
-                    FileCleanupKind.IncompleteEncryptionOutput,
-                    ex is OperationCanceledException);
+                DeleteIncompleteVault(actualDestinationPath, volumeOutput, ex is OperationCanceledException);
 
             throw;
         }
@@ -1025,7 +1035,9 @@ public sealed class FileEncryptor
                 CryptographicOperations.ZeroMemory(masterKey);
         }
 
-        return actualDestinationPath;
+        return volumeOutput is null
+            ? actualDestinationPath
+            : FinishVolumes(actualDestinationPath, volumeOutput, overwriteExisting);
     }
 
     public Task<string> DecryptFileAsync(
@@ -1080,7 +1092,7 @@ public sealed class FileEncryptor
         var destinationOpened = false;
         try
         {
-            using var sourceStream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var sourceStream = VaultVolumes.OpenRead(sourcePath);
 
             var header = VaultHeader.ReadFrom(sourceStream);
             if (header.Mode != expectedMode)
@@ -1164,7 +1176,7 @@ public sealed class FileEncryptor
                 }
 
                 if (!sawLastChunk)
-                    throw new InvalidDataException("Vault is truncated or has no final data chunk.");
+                    throw VaultVolumes.Truncated(sourceStream, "Vault is truncated or has no final data chunk.");
                 _progress?.Report(1);
             }
             finally
@@ -1188,6 +1200,9 @@ public sealed class FileEncryptor
 
     private static void WriteEncryptedChunk(Stream stream, EncryptedChunk chunk)
     {
+        if (stream is VolumeWriteStream volumes)
+            volumes.BeginRecord(VaultVolumes.RecordOverhead + chunk.Ciphertext.Length);
+
         // Write full nonce (4-byte prefix + 8-byte chunk index = 12 bytes)
         var fullNonce = new byte[12];
         chunk.NoncePrefix.CopyTo(fullNonce, 0);
@@ -1614,6 +1629,58 @@ public sealed class FileEncryptor
         }
     }
 
+    private void ValidateVolumeSize(int chunkSizeBytes)
+    {
+        if (VolumeSizeBytes is { } size)
+            VaultVolumes.ValidateVolumeSize(size, chunkSizeBytes);
+    }
+
+    /// <summary>
+    /// Opens where a vault is written. In parts, the vault collides with an
+    /// existing name.safe or any existing part, unless it may overwrite.
+    /// </summary>
+    private Stream OpenVaultOutput(string path, bool overwrite, bool allowVolumes)
+    {
+        if (allowVolumes && VolumeSizeBytes is { } size)
+        {
+            if (!overwrite && (File.Exists(path) || VaultVolumes.ExistingParts(path).Count > 0))
+                throw new IOException($"Destination already exists: {path}");
+            return new VolumeWriteStream(path, size, overwrite);
+        }
+
+        return new FileStream(
+            path, overwrite ? FileMode.Create : FileMode.CreateNew, FileAccess.Write, FileShare.None);
+    }
+
+    private void DeleteIncompleteVault(string path, VolumeWriteStream? volumes, bool causedByCancellation)
+    {
+        if (volumes is null)
+        {
+            TryDeleteFile(path, FileCleanupKind.IncompleteEncryptionOutput, causedByCancellation);
+            return;
+        }
+
+        foreach (var part in volumes.Parts)
+            TryDeleteFile(part, FileCleanupKind.IncompleteEncryptionOutput, causedByCancellation);
+    }
+
+    /// <summary>
+    /// After a vault was written in parts: when overwriting, removes what is left
+    /// of the vault it replaced (later parts, or name.safe). Returns the first part.
+    /// </summary>
+    private string FinishVolumes(string path, VolumeWriteStream volumes, bool overwrite)
+    {
+        if (overwrite)
+        {
+            var written = new HashSet<string>(volumes.Parts.Select(Path.GetFullPath), StringComparer.OrdinalIgnoreCase);
+            foreach (var stale in VaultVolumes.ExistingParts(path).Where(part => !written.Contains(Path.GetFullPath(part))))
+                TryDeleteFile(stale, FileCleanupKind.ReplacedVaultPart, causedByCancellation: false);
+            TryDeleteFile(path, FileCleanupKind.ReplacedVaultPart, causedByCancellation: false);
+        }
+
+        return volumes.FirstPartPath;
+    }
+
     private void TryDeleteIncompleteFolder(string path, bool causedByCancellation)
     {
         try
@@ -1657,7 +1724,8 @@ internal enum FileCleanupKind
 {
     IncompleteEncryptionOutput,
     IncompleteDecryptionOutput,
-    TemporaryDecryptionFile
+    TemporaryDecryptionFile,
+    ReplacedVaultPart
 }
 
 public enum PerFileResult

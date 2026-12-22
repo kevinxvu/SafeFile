@@ -115,6 +115,11 @@ internal static class VaultInfoCommands
                     }
                 }
 
+                // verify checks that the vault can be read whole: a missing part fails it.
+                if (error is null && operation == "verify" && vault.MissingVolume is { } missing)
+                    error = new MappedError("missing_volume", ExitCodes.Failure,
+                        $"A part of the vault is missing: {Path.GetFileName(missing)}");
+
                 if (error is null)
                     tracker.ItemSucceeded();
                 else
@@ -129,6 +134,8 @@ internal static class VaultInfoCommands
                     ("status", error is null ? "succeeded" : "failed"),
                     ("sizeBytes", vault.Length),
                     ("lastModifiedUtc", vault.LastWriteTimeUtc.ToString("O")),
+                    ("volumes", vault.Volumes),
+                    ("missingVolume", vault.MissingVolume),
                     ("header", vault.Header is null ? null : VaultScanner.DescribeHeader(vault.Header)),
                     ("passwordValid", passwordOk),
                     ("originalName", originalName),
@@ -180,6 +187,9 @@ internal static class VaultInfoCommands
             lines.Add($"  Name mode:   {header.OutputFileNameMode}");
             lines.Add($"  Version:     {header.Version}");
             lines.Add($"  Size:        {Format.Bytes(vault.Length)}");
+            if (vault.Volumes is { } volumes)
+                lines.Add($"  Parts:       {volumes}" +
+                          (vault.MissingVolume is { } missing ? $" (missing {Path.GetFileName(missing)})" : ""));
             lines.Add($"  Chunk size:  {Format.Bytes(header.ChunkSize)}");
             lines.Add($"  KDF:         Argon2id m={header.KdfParameters.MemorySizeKb}KB " +
                       $"t={header.KdfParameters.Iterations} p={header.KdfParameters.Parallelism}");

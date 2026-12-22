@@ -51,7 +51,7 @@ internal static class CliRunner
         var results = events.Where(e => e.GetProperty("event").GetString() == "result").ToList();
         Assert.True(results.Count == 1, $"Expected one result event. stderr: {await stderr}");
         Assert.Equal("result", events[^1].GetProperty("event").GetString());
-        return new CliRun(process.ExitCode, results[0]);
+        return new CliRun(process.ExitCode, results[0], events);
     }
 
     private static string CliPath()
@@ -64,4 +64,8 @@ internal static class CliRunner
 
 }
 
-internal sealed record CliRun(int ExitCode, JsonElement Result);
+internal sealed record CliRun(int ExitCode, JsonElement Result, IReadOnlyList<JsonElement> Events)
+{
+    public IEnumerable<JsonElement> Items =>
+        Events.Where(e => e.GetProperty("event").GetString() == "item");
+}

@@ -60,6 +60,13 @@ internal static class EncryptCommand
         Description = "Overwrite existing output files."
     };
 
+    private static readonly Option<string?> VolumeSize = new("--volume-size")
+    {
+        Description = "Write each vault in parts of at most this size (bytes, or with k, m or g: 700m, 4g): " +
+                      "name.safe.001, name.safe.002, ... Not with --mode perfile.",
+        HelpName = "SIZE"
+    };
+
     private static readonly Option<int?> ChunkSizeMb = new("--chunk-size-mb")
     {
         Description = "Chunk size in MB, 1-16 (default: the app setting)."
@@ -84,7 +91,7 @@ internal static class EncryptCommand
     {
         var command = new Command("encrypt", "Encrypt files and folders into .safe vaults.")
         {
-            Sources, SourcesFrom, Bundle, Output, Mode, NameMode, Exclude, Overwrite,
+            Sources, SourcesFrom, Bundle, Output, Mode, NameMode, Exclude, Overwrite, VolumeSize,
             ChunkSizeMb, Argon2MemoryKb, Argon2Iterations, Argon2Parallelism
         };
         PasswordOptions.AddTo(command);
@@ -118,6 +125,7 @@ internal static class EncryptCommand
         var overwrite = parse.GetValue(Overwrite);
         var outputDirectory = PathUtil.Normalize(parse.GetValue(Output) ?? Environment.CurrentDirectory);
         var bundle = BundleName(parse);
+        var volumeSize = VolumeSizeBytes(parse, settings.GetChunkSizeBytes());
         var sources = PathUtil.ResolveExisting(RequestedSources(parse));
         var excluded = PathUtil.ValidateExclusions(
             parse.GetValue(Exclude), sources.Where(Directory.Exists).ToArray());
@@ -142,13 +150,16 @@ internal static class EncryptCommand
             ("totalBytes", tracker.Total),
             ("totalItems", tracker.TotalItems),
             ("nameMode", nameMode.ToString().ToLowerInvariant()),
+            ("volumeSizeBytes", volumeSize),
             ("sources", jobs.Select(job => new
             {
                 path = job.Source,
                 kind = job.Kind,
                 sizeBytes = job.Size,
                 fileCount = job.FileCount,
-                destination = job.Destination
+                destination = volumeSize is not null && job.Kind != "perfile"
+                    ? VaultVolumes.PartPath(job.Destination, 1)
+                    : job.Destination
             }).ToArray())));
 
         var passwordBytes = PasswordOptions.Resolve(parse, settings, confirm: true);
@@ -177,7 +188,7 @@ internal static class EncryptCommand
                 var failureExitCode = job.Kind == "perfile"
                     ? await EncryptPerFileAsync(job, completedBytes, passwordBytes, nameMode, overwrite, ctx, tracker, outputs)
                         .ConfigureAwait(false)
-                    : await EncryptSingleAsync(job, completedBytes, passwordBytes, nameMode, overwrite, ctx, tracker, outputs)
+                    : await EncryptSingleAsync(job, completedBytes, passwordBytes, nameMode, overwrite, volumeSize, ctx, tracker, outputs)
                         .ConfigureAwait(false);
                 firstFailureExitCode ??= failureExitCode;
                 completedBytes += job.Size;
@@ -215,6 +226,7 @@ internal static class EncryptCommand
         byte[] passwordBytes,
         OutputFileNameMode nameMode,
         bool overwrite,
+        long? volumeSize,
         CliContext ctx,
         ProgressTracker tracker,
         List<string> outputs)
@@ -229,7 +241,10 @@ internal static class EncryptCommand
             var done = completedBytes + (long)(job.Size * observed);
             tracker.Update(done, done);
         });
-        var encryptor = new FileEncryptor(settings.MaxThreads, progress, settings);
+        var encryptor = new FileEncryptor(settings.MaxThreads, progress, settings)
+        {
+            VolumeSizeBytes = volumeSize
+        };
         try
         {
             var output = job.Bundled.Count > 0
@@ -249,7 +264,8 @@ internal static class EncryptCommand
             tracker.ItemSucceeded();
             lock (tracker.Gate)
                 outputs.Add(output);
-            ReportItem(ctx.Reporter, job.Source, job.Kind, null, "succeeded", output, null);
+            var volumes = volumeSize is null ? null : VaultVolumes.FindParts(output);
+            ReportItem(ctx.Reporter, job.Source, job.Kind, null, "succeeded", output, null, volumes);
             ctx.Reporter.Message($"OK    {job.Source} -> {output}");
             return null;
         }
@@ -381,7 +397,8 @@ internal static class EncryptCommand
         string? parent,
         string status,
         string? output,
-        MappedError? error) =>
+        MappedError? error,
+        IReadOnlyList<string>? volumes = null) =>
         reporter.Emit("item", Fields.Of(
             ("operation", Operation),
             ("path", path),
@@ -389,6 +406,7 @@ internal static class EncryptCommand
             ("parent", parent),
             ("status", status),
             ("output", output),
+            ("volumes", volumes),
             ("errorCode", error?.Code),
             ("error", error?.Message)));
 
@@ -445,6 +463,41 @@ internal static class EncryptCommand
         if (parse.GetValue(Mode) == "perfile")
             throw new CliException("invalid_argument", "--bundle cannot be used with --mode perfile.", ExitCodes.InvalidUsage);
         return name;
+    }
+
+    /// <summary>The part size given to --volume-size in bytes, or null without the option.</summary>
+    private static long? VolumeSizeBytes(ParseResult parse, int chunkSizeBytes)
+    {
+        if (parse.GetValue(VolumeSize) is not { } value)
+            return null;
+        if (parse.GetValue(Mode) == "perfile")
+            throw new CliException("invalid_argument", "--volume-size cannot be used with --mode perfile.", ExitCodes.InvalidUsage);
+        var size = ParseSize(value)
+            ?? throw new CliException("invalid_argument",
+                "--volume-size needs a size in bytes, or a number followed by k, m or g (for example 700m).",
+                ExitCodes.InvalidUsage);
+        var minimum = VaultVolumes.MinimumVolumeSize(chunkSizeBytes);
+        if (size < minimum)
+            throw new CliException("invalid_argument",
+                $"--volume-size must be at least {minimum} bytes with this chunk size.", ExitCodes.InvalidUsage);
+        return size;
+    }
+
+    /// <summary>Reads 1048576, 700k, 700m or 4g (binary units, case ignored).</summary>
+    internal static long? ParseSize(string value)
+    {
+        var text = value.Trim().ToLowerInvariant();
+        var multiplier = 1L;
+        if (text.Length > 0 && "kmg".Contains(text[^1]))
+        {
+            multiplier = text[^1] switch { 'k' => 1L << 10, 'm' => 1L << 20, _ => 1L << 30 };
+            text = text[..^1];
+        }
+        if (text.Length == 0 || !text.All(char.IsAsciiDigit) ||
+            !long.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, out var number) ||
+            number > long.MaxValue / multiplier)
+            return null;
+        return number * multiplier;
     }
 
     private static Job BuildBundleJob(

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using SafeFile.Core.IO;
 using SafeFile.Core.Services;
 
 namespace SafeFile.Cli.Infrastructure;
@@ -38,6 +39,7 @@ internal static class ErrorMapper
     {
         CliException cli => new(cli.Code, cli.ExitCode, cli.Message),
         OperationCanceledException => new("cancelled", ExitCodes.Cancelled, "Operation cancelled."),
+        MissingVolumeException missing => new("missing_volume", ExitCodes.Failure, missing.Message),
         ExcludedFolderValidationException exclusion => new(
             "invalid_exclusion", ExitCodes.InvalidUsage, DescribeExclusion(exclusion.ResourceKey)),
         CryptographicException or InvalidOperationException when passwordContext => new(
