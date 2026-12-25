@@ -95,6 +95,15 @@ Documents/SafeFile/
 
 ![SafeFile Settings screen](docs/images/settings-screen.png)
 
+### Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| Ctrl+1 … Ctrl+7 | Switch pages, in sidebar order |
+| Ctrl+O | Choose files (Encrypt, Decrypt) |
+| Ctrl+Shift+O | Choose a folder (Encrypt, Decrypt, Folder Names) |
+| Enter in a password box | Encrypt or decrypt; check the manifest in Folder Names |
+
 ### Command line
 
 `safefile` (the `SafeFile.Cli` project) runs the same engine from a terminal or

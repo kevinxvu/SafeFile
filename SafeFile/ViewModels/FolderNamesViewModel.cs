@@ -70,6 +70,8 @@ public sealed partial class FolderNamesViewModel : ViewModelBase
     public bool IsAesMode { get => SelectedMode == FolderNameProtectionMode.Aes; set { if (value && !IsModeLocked) SelectedMode = FolderNameProtectionMode.Aes; } }
     public bool IsShaMode { get => SelectedMode == FolderNameProtectionMode.Sha256; set { if (value && !IsModeLocked) SelectedMode = FolderNameProtectionMode.Sha256; } }
     public bool IsMd5Mode { get => SelectedMode == FolderNameProtectionMode.Md5; set { if (value && !IsModeLocked) SelectedMode = FolderNameProtectionMode.Md5; } }
+    public bool HasConflicts => ConflictingFolders > 0;
+    public bool IsStatusProgressVisible => IsBusy || StatusProgress > 0;
     public bool CanEncrypt => HasFolder && !IsBusy && ConflictingFolders == 0 && (!HasManifest || IsManifestVerified);
     public bool CanDecrypt => HasFolder && HasManifest && IsManifestVerified && !IsBusy &&
                               ConflictingFolders == 0 && !HasExcludedFolders;
@@ -132,8 +134,11 @@ public sealed partial class FolderNamesViewModel : ViewModelBase
 
         NotifyState();
     }
-    partial void OnStatusProgressChanged(double value) =>
+    partial void OnStatusProgressChanged(double value)
+    {
         _taskbarProgress.Report(value);
+        OnPropertyChanged(nameof(IsStatusProgressVisible));
+    }
     partial void OnConflictingFoldersChanged(int value) => NotifyState();
 
     public void RefreshSettings() { if (!IsBusy) { _settings = _settingsService.Load(); OnPropertyChanged(nameof(IsPasswordConfirmationRequired)); } }
@@ -335,7 +340,7 @@ public sealed partial class FolderNamesViewModel : ViewModelBase
         try { _picker.OpenFolder(RootPath); Logger.Debug("Opened selected folder"); }
         catch (Exception ex) { Logger.Error(ex, "Failed to open selected folder"); StatusMessage = $"{L("CannotOpenOutput")}: {ex.Message}"; }
     }
-    private void NotifyState() { OnPropertyChanged(nameof(RootName)); OnPropertyChanged(nameof(CanEncrypt)); OnPropertyChanged(nameof(CanDecrypt)); OnPropertyChanged(nameof(CanCheckManifest)); }
+    private void NotifyState() { OnPropertyChanged(nameof(HasConflicts)); OnPropertyChanged(nameof(IsStatusProgressVisible)); OnPropertyChanged(nameof(RootName)); OnPropertyChanged(nameof(CanEncrypt)); OnPropertyChanged(nameof(CanDecrypt)); OnPropertyChanged(nameof(CanCheckManifest)); }
     private static string L(string key) => LocalizationService.Instance.Get(key);
     private static string F(string key, params object?[] args) => LocalizationService.Instance.Format(key, args);
 }

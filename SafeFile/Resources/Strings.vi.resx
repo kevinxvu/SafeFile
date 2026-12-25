@@ -145,4 +145,5 @@
   <data name="VaultFirstPartRequired" xml:space="preserve"><value>Hãy chọn phần đầu tiên là {0}. Các phần còn lại sẽ được đọc tự động.</value></data>
   <data name="DeleteIncompleteOutput" xml:space="preserve"><value>Xóa kết quả dở dang nếu giải mã thất bại hoặc bị hủy</value></data>
   <data name="DeleteIncompleteOutputHint" xml:space="preserve"><value>Tập tin ghi dở hoặc thư mục giải nén dở sẽ bị xóa vĩnh viễn. Khi tắt, phần dở dang được giữ lại.</value></data>
+  <data name="DecryptOptions" xml:space="preserve"><value>Tùy chọn</value></data>
 </root>

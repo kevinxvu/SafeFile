@@ -81,6 +81,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsMultipleFileSource));
         OnPropertyChanged(nameof(SourceFilesTooltip));
         OnPropertyChanged(nameof(SourcePathsTooltip));
+        NotifyReadiness();
         _sourceInfoCts?.Cancel();
         _sourceInfoCts?.Dispose();
         _sourceInfoCts = new CancellationTokenSource();
@@ -170,7 +171,6 @@ public sealed partial class EncryptViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PasswordStrength))]
     [NotifyPropertyChangedFor(nameof(PasswordStrengthLabel))]
-    [NotifyPropertyChangedFor(nameof(PasswordStrengthForeground))]
     [NotifyPropertyChangedFor(nameof(PasswordChar))]
     private string _password = "";
 
@@ -216,16 +216,6 @@ public sealed partial class EncryptViewModel : ViewModelBase
             < 60 => L("Medium"),
             < 80 => L("Strong"),
             _ => L("VeryStrong")
-        };
-
-    public string PasswordStrengthForeground =>
-        PasswordStrength switch
-        {
-            0 => "Transparent",
-            < 30 => "#E53935",
-            < 60 => "#FB8C00",
-            < 80 => "#43A047",
-            _ => "#00897B"
         };
 
     // ── Encryption options ────────────────────────────────────────
@@ -372,6 +362,47 @@ public sealed partial class EncryptViewModel : ViewModelBase
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
     [ObservableProperty] private bool _hasError;
 
+    public bool CanEncrypt => !IsEncrypting && MissingInput.Length == 0;
+
+    /// <summary>What is still missing before the main action can run; empty when ready.</summary>
+    public string ReadinessHint
+    {
+        get
+        {
+            return IsEncrypting ? "" : MissingInput;
+        }
+    }
+    public bool HasReadinessHint => ReadinessHint.Length > 0;
+    public bool IsStatusProgressVisible => IsEncrypting || StatusProgress > 0;
+
+    private string MissingInput
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(SourcePath))
+                return L("SourceRequired");
+            if (string.IsNullOrEmpty(Password))
+                return L("PasswordRequired");
+            // Core counts the UTF-8 bytes of the password.
+            if (Encoding.UTF8.GetByteCount(Password) < _settings.MinPasswordLength)
+                return F("PasswordTooShort", _settings.MinPasswordLength);
+            if (IsPasswordConfirmationRequired && Password != ConfirmPassword)
+                return L("PasswordsDoNotMatch");
+            return "";
+        }
+    }
+
+    private void NotifyReadiness()
+    {
+        OnPropertyChanged(nameof(CanEncrypt));
+        OnPropertyChanged(nameof(ReadinessHint));
+        OnPropertyChanged(nameof(HasReadinessHint));
+        OnPropertyChanged(nameof(IsStatusProgressVisible));
+    }
+
+    partial void OnPasswordChanged(string value) => NotifyReadiness();
+    partial void OnConfirmPasswordChanged(string value) => NotifyReadiness();
+
     // ── Commands ──────────────────────────────────────────────────
     public IAsyncRelayCommand BrowseSourceCommand { get; }
     public IAsyncRelayCommand BrowseSourceFolderCommand { get; }
@@ -421,10 +452,14 @@ public sealed partial class EncryptViewModel : ViewModelBase
             _taskbarProgress.Begin();
         else
             _taskbarProgress.End();
+        NotifyReadiness();
     }
 
-    partial void OnStatusProgressChanged(double value) =>
+    partial void OnStatusProgressChanged(double value)
+    {
         _taskbarProgress.Report(value);
+        OnPropertyChanged(nameof(IsStatusProgressVisible));
+    }
 
     public void RefreshSettings()
     {
@@ -433,6 +468,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
 
         _settings = _settingsService.Load();
         OnPropertyChanged(nameof(IsPasswordConfirmationRequired));
+        NotifyReadiness();
     }
 
     private async Task BrowseFileAsync()
@@ -541,19 +577,9 @@ public sealed partial class EncryptViewModel : ViewModelBase
         if (IsEncrypting)
             return;
 
-        if (string.IsNullOrWhiteSpace(SourcePath))
+        if (MissingInput is { Length: > 0 } missing)
         {
-            await ShowSubmitErrorAsync(L("SourceRequired"));
-            return;
-        }
-        if (string.IsNullOrEmpty(Password))
-        {
-            await ShowSubmitErrorAsync(L("PasswordRequired"));
-            return;
-        }
-        if (IsPasswordConfirmationRequired && Password != ConfirmPassword)
-        {
-            await ShowSubmitErrorAsync(L("PasswordsDoNotMatch"));
+            await ShowSubmitErrorAsync(missing);
             return;
         }
 

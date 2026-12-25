@@ -55,6 +55,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public IRelayCommand NavigateToSettingsCommand { get; }
     public IRelayCommand NavigateToAboutCommand { get; }
 
+    public IRelayCommand BrowseFilesCommand { get; }
+    public IRelayCommand BrowseFolderCommand { get; }
+
     public MainWindowViewModel(
         IFilePickerService filePicker,
         SettingsService settingsService,
@@ -140,6 +143,28 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             CurrentPage = _aboutPage;
             Logger.Debug("Navigated to About page");
         });
+        BrowseFilesCommand = new RelayCommand(BrowseFiles);
+        BrowseFolderCommand = new RelayCommand(BrowseFolder);
+    }
+
+    /// <summary>Opens the file picker of the current page, if it has one and is idle.</summary>
+    private void BrowseFiles()
+    {
+        if (CurrentPage is EncryptViewModel { IsEncrypting: false } encrypt)
+            encrypt.BrowseSourceCommand.Execute(null);
+        else if (CurrentPage is DecryptViewModel { IsBusy: false } decrypt)
+            decrypt.BrowseSourceCommand.Execute(null);
+    }
+
+    /// <summary>Opens the folder picker of the current page, if it has one and is idle.</summary>
+    private void BrowseFolder()
+    {
+        if (CurrentPage is EncryptViewModel { IsEncrypting: false } encrypt)
+            encrypt.BrowseSourceFolderCommand.Execute(null);
+        else if (CurrentPage is DecryptViewModel { IsBusy: false } decrypt)
+            decrypt.BrowseSourceFolderCommand.Execute(null);
+        else if (CurrentPage is FolderNamesViewModel { IsBusy: false } folderNames)
+            folderNames.BrowseCommand.Execute(null);
     }
 
     private void OnCultureChanged(object? sender, EventArgs e)

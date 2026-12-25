@@ -110,18 +110,33 @@ public sealed partial class DecryptViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasStatusMessage))]
     private string _statusMessage = "";
-    [ObservableProperty] private string _passwordCheckMessage = "";
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PasswordCheckForeground))]
-    private bool _isPasswordCheckError;
+    [NotifyPropertyChangedFor(nameof(HasPasswordCheckMessage))]
+    private string _passwordCheckMessage = "";
+    [ObservableProperty] private bool _isPasswordCheckError;
 
     public bool HasItems => Items.Count > 0;
     public bool IsBusy => IsDecrypting || IsScanning;
     public bool HasSelectedItem => SelectedItem is not null;
     public char PasswordChar => ShowPassword ? '\0' : '•';
     public string OutputPath => _settings.DefaultDecryptOutputPath;
-    public string PasswordCheckForeground =>
-        IsPasswordCheckError ? "#DC2626" : "#16A34A";
+    public bool CanDecrypt => !IsBusy && ValidateSelectionAndPassword(out _);
+
+    /// <summary>What is still missing before the main action can run; empty when ready.</summary>
+    public string ReadinessHint
+    {
+        get
+        {
+            if (IsBusy)
+                return "";
+            return ValidateSelectionAndPassword(out var missing) ? "" : missing;
+        }
+    }
+    public bool HasReadinessHint => ReadinessHint.Length > 0;
+    /// <summary>The bar has nothing to show after a scan, when no work has started.</summary>
+    public bool IsStatusProgressVisible => IsBusy || StatusProgress > 0;
+    public bool IsStatusPercentVisible => IsStatusProgressVisible && !IsScanning;
+    public bool HasPasswordCheckMessage => !string.IsNullOrWhiteSpace(PasswordCheckMessage);
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
     public string SelectionSummary =>
         Items.Count == 0
@@ -222,10 +237,26 @@ public sealed partial class DecryptViewModel : ViewModelBase
             _taskbarProgress.Begin();
         else
             _taskbarProgress.End();
+        NotifyReadiness();
     }
 
-    partial void OnStatusProgressChanged(double value) =>
+    partial void OnIsScanningChanged(bool value) => NotifyReadiness();
+
+    partial void OnStatusProgressChanged(double value)
+    {
         _taskbarProgress.Report(value);
+        OnPropertyChanged(nameof(IsStatusProgressVisible));
+        OnPropertyChanged(nameof(IsStatusPercentVisible));
+    }
+
+    private void NotifyReadiness()
+    {
+        OnPropertyChanged(nameof(CanDecrypt));
+        OnPropertyChanged(nameof(ReadinessHint));
+        OnPropertyChanged(nameof(HasReadinessHint));
+        OnPropertyChanged(nameof(IsStatusProgressVisible));
+        OnPropertyChanged(nameof(IsStatusPercentVisible));
+    }
 
     public void RefreshSettings()
     {
@@ -234,6 +265,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
 
         _settings = _settingsService.Load();
         OnPropertyChanged(nameof(OutputPath));
+        NotifyReadiness();
     }
 
     partial void OnPasswordChanged(string value)
@@ -711,7 +743,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
                 StatusCurrentFile = item.VaultName;
                 StatusCurrentFilePath = item.SourcePath;
                 item.Status = L("Verifying");
-                item.StatusForeground = "#2563EB";
+                item.State = QueueItemState.Active;
                 item.ErrorMessage = "";
                 NotifySummaries();
 
@@ -769,7 +801,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
             item.OriginalFileName = metadata.OriginalFileName;
             item.HasVerifiedMetadata = true;
             item.Status = L("ReadyToDecrypt");
-            item.StatusForeground = "#16A34A";
+            item.State = QueueItemState.Success;
             item.ErrorMessage = "";
             return true;
         }
@@ -782,7 +814,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
             item.OriginalFileName = "—";
             item.HasVerifiedMetadata = false;
             item.Status = L("VerificationFailed");
-            item.StatusForeground = "#DC2626";
+            item.State = QueueItemState.Error;
             item.ErrorMessage = GetFriendlyError(ex);
             Logger.Warning(
                 ex,
@@ -834,9 +866,9 @@ public sealed partial class DecryptViewModel : ViewModelBase
             item.Status = item.HasVerifiedMetadata
                 ? L("ReadyToDecrypt")
                 : L("Ready");
-            item.StatusForeground = item.HasVerifiedMetadata
-                ? "#16A34A"
-                : "#4B5563";
+            item.State = item.HasVerifiedMetadata
+                ? QueueItemState.Success
+                : QueueItemState.Neutral;
         }
         NotifySummaries();
         StatusDetails = ResultSummary;
@@ -860,7 +892,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
             foreach (var invalidItem in Items.Where(item => !item.IsValid))
             {
                 invalidItem.Status = L("Failed");
-                invalidItem.StatusForeground = "#DC2626";
+                invalidItem.State = QueueItemState.Error;
             }
             var validItems = Items.Where(item => item.IsValid).ToArray();
             var completedItems = failed;
@@ -893,7 +925,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
                 item.IsProcessing = true;
                 item.Progress = 0;
                 item.Status = L("Decrypting");
-                item.StatusForeground = "#2563EB";
+                item.State = QueueItemState.Active;
                 item.ErrorMessage = "";
                 NotifySummaries();
                 StatusDetails = ResultSummary;
@@ -925,7 +957,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
                         }));
                     item.Progress = 1;
                     item.Status = L("Succeeded");
-                    item.StatusForeground = "#16A34A";
+                    item.State = QueueItemState.Success;
                     success++;
                     itemSucceeded = true;
                     Logger.Information(
@@ -936,7 +968,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
                 {
                     itemCancelled = true;
                     item.Status = L("Cancelled");
-                    item.StatusForeground = "#6B7280";
+                    item.State = QueueItemState.Neutral;
                     Logger.Warning(
                         "Vault decryption cancelled: {VaultPath}",
                         item.SourcePath);
@@ -945,7 +977,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
                 catch (Exception ex)
                 {
                     item.Status = L("Failed");
-                    item.StatusForeground = "#DC2626";
+                    item.State = QueueItemState.Error;
                     item.ErrorMessage = GetFriendlyError(ex);
                     failed++;
                     Logger.Error(
@@ -1261,6 +1293,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasItems));
         OnPropertyChanged(nameof(SelectionSummary));
         OnPropertyChanged(nameof(ResultSummary));
+        NotifyReadiness();
     }
 
     private void SetQueueLocked(bool isLocked)

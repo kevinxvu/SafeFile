@@ -22,13 +22,13 @@
           <StackPanel Spacing="3">
             <TextBlock Text="{loc:Tr Appearance}" FontSize="15" FontWeight="SemiBold"/>
             <TextBlock Text="{loc:Tr AppearanceHint}"
-                       FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                       FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
           </StackPanel>
           <Grid ColumnDefinitions="*,24,*">
             <StackPanel Grid.Column="0" Spacing="8">
               <TextBlock Text="{loc:Tr Language}" FontWeight="Medium"/>
               <ComboBox ItemsSource="{Binding Languages}"
-                        SelectedItem="{Binding SelectedLanguage}">
+                        SelectedItem="{Binding SelectedLanguage}" AutomationProperties.Name="{loc:Tr Language}">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="models:LanguageOption">
                     <TextBlock Text="{Binding DisplayName}"/>
@@ -50,7 +50,7 @@
             </StackPanel>
           </Grid>
           <TextBlock Text="{loc:Tr AppearanceApplyHint}"
-                     FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                     FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
         </StackPanel>
       </Border>
 
@@ -60,14 +60,14 @@
           <StackPanel Spacing="3">
             <TextBlock Text="{loc:Tr Performance}" FontSize="15" FontWeight="SemiBold"/>
             <TextBlock Text="{loc:Tr PerformanceHint}"
-                       FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                       FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
           </StackPanel>
 
           <Grid ColumnDefinitions="*,24,*">
             <StackPanel Grid.Column="0" Spacing="8">
               <TextBlock Text="{loc:Tr ChunkSize}" FontWeight="Medium"/>
               <ComboBox ItemsSource="{Binding ChunkSizeOptions}"
-                        SelectedItem="{Binding DefaultChunkSizeMb}">
+                        SelectedItem="{Binding DefaultChunkSizeMb}" AutomationProperties.Name="{loc:Tr ChunkSize}">
                 <ComboBox.ItemTemplate>
                   <DataTemplate>
                     <TextBlock Text="{Binding StringFormat={}{0} MB}"/>
@@ -75,7 +75,7 @@
                 </ComboBox.ItemTemplate>
               </ComboBox>
               <TextBlock Text="{loc:Tr ChunkSizeHint}"
-                         FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
+                         FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
             </StackPanel>
 
             <StackPanel Grid.Column="2" Spacing="8">
@@ -86,9 +86,9 @@
               </Grid>
               <Slider Value="{Binding MaxThreads}" Minimum="1"
                       Maximum="{Binding MaxThreadsLimit}"
-                      TickFrequency="1" IsSnapToTickEnabled="True"/>
+                      TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="{loc:Tr WorkerThreads}"/>
               <TextBlock Text="{loc:Tr WorkerThreadsHint}"
-                         FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                         FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
             </StackPanel>
           </Grid>
 
@@ -112,7 +112,7 @@
           <StackPanel Spacing="3">
             <TextBlock Text="{loc:Tr Security}" FontSize="15" FontWeight="SemiBold"/>
             <TextBlock Text="{loc:Tr SecuritySettingsHint}"
-                       FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                       FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
           </StackPanel>
 
           <Grid ColumnDefinitions="*,24,*">
@@ -125,7 +125,7 @@
                                Minimum="6" Maximum="128"
                                Increment="1" FormatString="0"
                                TextAlignment="Center"
-                               HorizontalAlignment="Stretch"/>
+                               HorizontalAlignment="Stretch" AutomationProperties.Name="{loc:Tr MinimumPasswordLength}"/>
               </Grid>
               <CheckBox Content="{loc:Tr RequirePasswordConfirmation}"
                         IsChecked="{Binding ConfirmPasswordToggle}"/>
@@ -143,24 +143,24 @@
                                Maximum="{Binding Argon2MemoryMaxMb}"
                                Increment="16" FormatString="0"
                                TextAlignment="Center"
-                               HorizontalAlignment="Stretch"/>
+                               HorizontalAlignment="Stretch" AutomationProperties.Name="{loc:Tr MemoryMb}"/>
                 <TextBlock Grid.Row="1" Text="{loc:Tr Iterations}" VerticalAlignment="Center"/>
                 <NumericUpDown Grid.Row="1" Grid.Column="1" Classes="no-direct-input"
                                Value="{Binding Argon2Iterations}"
                                Minimum="1" Maximum="{Binding Argon2IterationsMax}"
                                Increment="1" FormatString="0"
                                TextAlignment="Center"
-                               HorizontalAlignment="Stretch"/>
+                               HorizontalAlignment="Stretch" AutomationProperties.Name="{loc:Tr Iterations}"/>
                 <TextBlock Grid.Row="2" Text="{loc:Tr Parallelism}" VerticalAlignment="Center"/>
                 <NumericUpDown Grid.Row="2" Grid.Column="1" Classes="no-direct-input"
                                Value="{Binding Argon2Parallelism}"
                                Minimum="1" Maximum="{Binding Argon2ParallelismMax}"
                                Increment="1" FormatString="0"
                                TextAlignment="Center"
-                               HorizontalAlignment="Stretch"/>
+                               HorizontalAlignment="Stretch" AutomationProperties.Name="{loc:Tr Parallelism}"/>
               </Grid>
               <TextBlock Text="{loc:Tr KdfHint}"
-                         FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
+                         FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
             </StackPanel>
           </Grid>
         </StackPanel>
@@ -172,17 +172,17 @@
           <StackPanel Spacing="3">
             <TextBlock Text="{loc:Tr Output}" FontSize="15" FontWeight="SemiBold"/>
             <TextBlock Text="{loc:Tr OutputSettingsHint}"
-                       FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                       FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
           </StackPanel>
 
           <StackPanel Spacing="7">
             <TextBlock Text="{loc:Tr EncryptedOutputFolder}" FontWeight="Medium"/>
             <Grid ColumnDefinitions="*,Auto">
               <TextBox Grid.Column="0" Text="{Binding DefaultOutputPath}"
-                       PlaceholderText="{loc:Tr SelectEncryptedOutputFolder}"/>
+                       PlaceholderText="{loc:Tr SelectEncryptedOutputFolder}" AutomationProperties.Name="{loc:Tr EncryptedOutputFolder}"/>
               <Button Grid.Column="1" Margin="8,0,0,0"
                       Theme="{StaticResource OutlinedButtonTheme}"
-                      Command="{Binding BrowseOutputPathCommand}">
+                      Command="{Binding BrowseOutputPathCommand}" AutomationProperties.Name="{loc:Tr Browse}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <PathIcon Data="{StaticResource FolderIcon}" Width="15" Height="15"/>
                   <TextBlock Text="{loc:Tr Browse}" VerticalAlignment="Center"/>
@@ -195,10 +195,10 @@
             <TextBlock Text="{loc:Tr DecryptedOutputFolder}" FontWeight="Medium"/>
             <Grid ColumnDefinitions="*,Auto">
               <TextBox Grid.Column="0" Text="{Binding DefaultDecryptOutputPath}"
-                       PlaceholderText="{loc:Tr SelectDecryptedOutputFolder}"/>
+                       PlaceholderText="{loc:Tr SelectDecryptedOutputFolder}" AutomationProperties.Name="{loc:Tr DecryptedOutputFolder}"/>
               <Button Grid.Column="1" Margin="8,0,0,0"
                       Theme="{StaticResource OutlinedButtonTheme}"
-                      Command="{Binding BrowseDecryptOutputPathCommand}">
+                      Command="{Binding BrowseDecryptOutputPathCommand}" AutomationProperties.Name="{loc:Tr Browse}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <PathIcon Data="{StaticResource FolderIcon}" Width="15" Height="15"/>
                   <TextBlock Text="{loc:Tr Browse}" VerticalAlignment="Center"/>
@@ -213,11 +213,12 @@
       <!-- Actions -->
       <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,2,0,8">
         <TextBlock Text="{Binding StatusMessage}"
-                   Foreground="{Binding StatusForeground}"
+                   Classes="status success"
+                   Classes.error="{Binding HasError}"
                    VerticalAlignment="Center" FontWeight="Medium"/>
         <Button Grid.Column="1" Margin="0,0,8,0"
                 Theme="{StaticResource OutlinedButtonTheme}"
-                Command="{Binding RestoreDefaultsCommand}">
+                Command="{Binding RestoreDefaultsCommand}" AutomationProperties.Name="{loc:Tr RestoreDefaults}">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon Data="{StaticResource RefreshIcon}" Width="15" Height="15"/>
             <TextBlock Text="{loc:Tr RestoreDefaults}" VerticalAlignment="Center"/>

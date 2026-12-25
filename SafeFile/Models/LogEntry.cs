@@ -23,15 +23,9 @@ public sealed record LogEntry(
         _ => Level.ToString().ToUpperInvariant()
     };
 
-    public string LevelForeground => Level switch
-    {
-        LogEventLevel.Verbose => "#94A3B8",
-        LogEventLevel.Debug => "#A78BFA",
-        LogEventLevel.Information => "#38BDF8",
-        LogEventLevel.Warning => "#FBBF24",
-        LogEventLevel.Error or LogEventLevel.Fatal => "#F87171",
-        _ => "#E5E7EB"
-    };
+    public bool IsInformation => Level == LogEventLevel.Information;
+    public bool IsWarning => Level == LogEventLevel.Warning;
+    public bool IsError => Level is LogEventLevel.Error or LogEventLevel.Fatal;
 
     public string FullMessage => string.IsNullOrWhiteSpace(Exception)
         ? Message

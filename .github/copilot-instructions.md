@@ -153,7 +153,19 @@
 
 ## Current Avalonia UI behavior
 
-- The main window opens centered at 1280×720.
+- The main window opens centered at 1280×720 and can shrink to 960×600; every
+  page must stay usable at that size. On a smaller work area it opens fitted to
+  the screen.
+- Never hard-code a color in a view or view model: use the theme brushes. State
+  text uses the shared `status` text class with `active`, `success`, `warning`,
+  or `error`, bound to boolean view-model properties. Fluent controls take the
+  accent set in `App.axaml`, not the Windows accent.
+- Encrypt and Decrypt pin their main action below the scrollable content, and
+  Decrypt pins its password there too. The main button is disabled while input is
+  missing, and `ReadinessHint` says what is missing.
+- Enter in a password box runs the main action. Ctrl+1–7 switch pages, Ctrl+O
+  picks files, and Ctrl+Shift+O picks a folder. Give every input and icon-only
+  button an `AutomationProperties.Name`.
 - The encryption view supports selecting or dropping one or more files, or one
   folder. Multiple files are encrypted sequentially into independent `.safe`
   vaults under the configured encrypted-output root; a failed file does not
@@ -184,7 +196,8 @@
   user presses **Check password**.
 - The decryption view accepts one file, multiple `.safe` files, a folder, and
   drag-and-drop. Keep the picker/drop zone independent from the queue/detail
-  region so long metadata does not change the source-selection layout.
+  region so long metadata does not change the source-selection layout. The drop
+  zone becomes compact once the queue has vaults.
 - Scan decryption folders and parse vault headers off the Avalonia UI thread.
   Collect immutable scan results, then add queue rows on the UI thread in small
   batches and renumber only once. Use the same asynchronous path for exclusion
@@ -202,9 +215,11 @@
 - Lock every picker, drop zone, queue mutation, password field, and option while
   `IsDecrypting` is true. A batch failure must not stop subsequent valid vaults;
   preserve each row's result and show the aggregate result after the batch.
-- Display the password-check result beside its button. Clear the verified state
+- Show the reason of a failed or invalid vault in its own row, not only in the
+  details panel.
+- Display the password-check result below the password in the pinned bar. Clear the verified state
   and metadata when the password changes.
-- Keep only the File details section beside Security and options; aggregate
+- Keep only the File details section beside Options; aggregate
   batch results belong in the bottom progress/status bar. Reset previous item
   progress and result states when a new decrypt batch starts while retaining
   already verified metadata.
@@ -226,7 +241,8 @@
   applies only to `File` and individual `PerFile` vault outputs; a ZIP
   destination folder must remain new. Do not re-add the removed automatic
   collision-renaming option.
-- All `ProgressBar` controls use the application-level primary blue `#2563EB`, matching the primary encryption button.
+- All `ProgressBar` controls use the theme's `AccentBrush`.
+- Hide a status bar's progress and percentage when no work ran, such as after a scan.
 - Floor incomplete percentage labels: 99.52% displays as 99%. Display 100% only
   after the operation reports the exact completed value `1.0`.
 - PerFile encryption's overall progress is

@@ -6,6 +6,8 @@ using SafeFile.Core.Format;
 
 namespace SafeFile.ViewModels;
 
+public enum QueueItemState { Neutral, Active, Success, Error }
+
 public sealed partial class DecryptQueueItem : ObservableObject
 {
     private readonly Action<DecryptQueueItem> _remove;
@@ -29,7 +31,11 @@ public sealed partial class DecryptQueueItem : ObservableObject
     [ObservableProperty] private int _sequenceNumber;
     [ObservableProperty] private string _originalFileName = L("NotVerified");
     [ObservableProperty] private string _status = L("Ready");
-    [ObservableProperty] private string _statusForeground = "#4B5563";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsActive))]
+    [NotifyPropertyChangedFor(nameof(IsSuccess))]
+    [NotifyPropertyChangedFor(nameof(IsError))]
+    private QueueItemState _state;
     [ObservableProperty] private string _errorMessage = "";
     [ObservableProperty] private double _progress;
     [ObservableProperty] private bool _hasVerifiedMetadata;
@@ -37,6 +43,9 @@ public sealed partial class DecryptQueueItem : ObservableObject
     [ObservableProperty] private bool _isLocked;
 
     public string ProgressText => $"{Progress:P0}";
+    public bool IsActive => State == QueueItemState.Active;
+    public bool IsSuccess => State == QueueItemState.Success;
+    public bool IsError => State == QueueItemState.Error;
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
     public IRelayCommand RemoveCommand { get; }
 
@@ -71,7 +80,7 @@ public sealed partial class DecryptQueueItem : ObservableObject
         Status = initialStatus;
         ErrorMessage = initialError;
         OriginalFileName = IsValid ? L("NotVerified") : "—";
-        StatusForeground = IsValid ? "#4B5563" : "#DC2626";
+        State = IsValid ? QueueItemState.Neutral : QueueItemState.Error;
         _remove = remove;
         RemoveCommand = new RelayCommand(() => _remove(this));
     }
@@ -92,7 +101,7 @@ public sealed partial class DecryptQueueItem : ObservableObject
         ErrorMessage = "";
         Progress = 0;
         Status = L("Ready");
-        StatusForeground = "#4B5563";
+        State = QueueItemState.Neutral;
     }
 
     private static string L(string key) => LocalizationService.Instance.Get(key);

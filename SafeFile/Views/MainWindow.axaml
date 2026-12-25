@@ -11,11 +11,23 @@
         Title="SafeFile"
         Width="1280"
         Height="720"
-        MinWidth="1280"
-        MinHeight="720"
+        MinWidth="960"
+        MinHeight="600"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource AppBackgroundBrush}"
         Foreground="{DynamicResource PrimaryTextBrush}">
+
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+D1" Command="{Binding NavigateToEncryptCommand}"/>
+    <KeyBinding Gesture="Ctrl+D2" Command="{Binding NavigateToDecryptCommand}"/>
+    <KeyBinding Gesture="Ctrl+D3" Command="{Binding NavigateToFolderNamesCommand}"/>
+    <KeyBinding Gesture="Ctrl+D4" Command="{Binding NavigateToToolsCommand}"/>
+    <KeyBinding Gesture="Ctrl+D5" Command="{Binding NavigateToLogsCommand}"/>
+    <KeyBinding Gesture="Ctrl+D6" Command="{Binding NavigateToSettingsCommand}"/>
+    <KeyBinding Gesture="Ctrl+D7" Command="{Binding NavigateToAboutCommand}"/>
+    <KeyBinding Gesture="Ctrl+O" Command="{Binding BrowseFilesCommand}"/>
+    <KeyBinding Gesture="Ctrl+Shift+O" Command="{Binding BrowseFolderCommand}"/>
+  </Window.KeyBindings>
 
   <Window.Resources>
 
@@ -68,7 +80,7 @@
 
   </Window.Resources>
 
-  <Grid ColumnDefinitions="230,*">
+  <Grid ColumnDefinitions="210,*">
 
     <!-- ═══════════════════════════ SIDEBAR ══════════════════════════════════ -->
     <Border Grid.Column="0"
@@ -85,7 +97,7 @@
           <StackPanel VerticalAlignment="Center" Spacing="1">
             <TextBlock Text="SafeFile" FontSize="17" FontWeight="Bold"
                        Foreground="{DynamicResource StrongTextBrush}"/>
-            <TextBlock Text="{loc:Tr AppSubtitle}" FontSize="11"
+            <TextBlock Text="{loc:Tr AppSubtitle}" FontSize="12"
                        Foreground="{DynamicResource SecondaryTextBrush}"/>
           </StackPanel>
         </StackPanel>
@@ -95,7 +107,9 @@
 
           <Button Theme="{StaticResource NavButtonTheme}"
                   Classes.active="{Binding IsEncryptActive}"
-                  Command="{Binding NavigateToEncryptCommand}">
+                  Command="{Binding NavigateToEncryptCommand}"
+                  ToolTip.Tip="Ctrl+1"
+                  AutomationProperties.Name="{loc:Tr NavEncrypt}">
             <StackPanel Orientation="Horizontal" Spacing="12">
               <PathIcon Data="{StaticResource LockIcon}" Width="18" Height="18"/>
               <TextBlock Text="{loc:Tr NavEncrypt}" VerticalAlignment="Center"/>
@@ -104,7 +118,9 @@
 
           <Button Theme="{StaticResource NavButtonTheme}"
                   Classes.active="{Binding IsDecryptActive}"
-                  Command="{Binding NavigateToDecryptCommand}">
+                  Command="{Binding NavigateToDecryptCommand}"
+                  ToolTip.Tip="Ctrl+2"
+                  AutomationProperties.Name="{loc:Tr NavDecrypt}">
             <StackPanel Orientation="Horizontal" Spacing="12">
               <PathIcon Data="{StaticResource LockOpenIcon}" Width="18" Height="18"/>
               <TextBlock Text="{loc:Tr NavDecrypt}" VerticalAlignment="Center"/>
@@ -113,7 +129,9 @@
 
           <Button Theme="{StaticResource NavButtonTheme}"
                   Classes.active="{Binding IsFolderNamesActive}"
-                  Command="{Binding NavigateToFolderNamesCommand}">
+                  Command="{Binding NavigateToFolderNamesCommand}"
+                  ToolTip.Tip="Ctrl+3"
+                  AutomationProperties.Name="{loc:Tr NavFolderNames}">
             <StackPanel Orientation="Horizontal" Spacing="12">
               <PathIcon Data="{StaticResource FolderIcon}" Width="18" Height="18"/>
               <TextBlock Text="{loc:Tr NavFolderNames}" VerticalAlignment="Center"/>
@@ -122,7 +140,9 @@
 
           <Button Theme="{StaticResource NavButtonTheme}"
                   Classes.active="{Binding IsToolsActive}"
-                  Command="{Binding NavigateToToolsCommand}">
+                  Command="{Binding NavigateToToolsCommand}"
+                  ToolTip.Tip="Ctrl+4"
+                  AutomationProperties.Name="{loc:Tr NavTools}">
             <StackPanel Orientation="Horizontal" Spacing="12">
               <PathIcon Data="{StaticResource ToolsIcon}" Width="18" Height="18"/>
               <TextBlock Text="{loc:Tr NavTools}" VerticalAlignment="Center"/>
@@ -131,7 +151,9 @@
 
           <Button Theme="{StaticResource NavButtonTheme}"
                   Classes.active="{Binding IsLogsActive}"
-                  Command="{Binding NavigateToLogsCommand}">
+                  Command="{Binding NavigateToLogsCommand}"
+                  ToolTip.Tip="Ctrl+5"
+                  AutomationProperties.Name="{loc:Tr NavLogs}">
             <StackPanel Orientation="Horizontal" Spacing="12">
               <PathIcon Data="{StaticResource HistoryIcon}" Width="18" Height="18"/>
               <TextBlock Text="{loc:Tr NavLogs}" VerticalAlignment="Center"/>
@@ -140,7 +162,9 @@
 
           <Button Theme="{StaticResource NavButtonTheme}"
                   Classes.active="{Binding IsSettingsActive}"
-                  Command="{Binding NavigateToSettingsCommand}">
+                  Command="{Binding NavigateToSettingsCommand}"
+                  ToolTip.Tip="Ctrl+6"
+                  AutomationProperties.Name="{loc:Tr NavSettings}">
             <StackPanel Orientation="Horizontal" Spacing="12">
               <PathIcon Data="{StaticResource SettingsIcon}" Width="18" Height="18"/>
               <TextBlock Text="{loc:Tr NavSettings}" VerticalAlignment="Center"/>
@@ -149,11 +173,11 @@
 
           <Button Theme="{StaticResource NavButtonTheme}"
                   Classes.active="{Binding IsAboutActive}"
-                  Command="{Binding NavigateToAboutCommand}">
+                  Command="{Binding NavigateToAboutCommand}"
+                  ToolTip.Tip="Ctrl+7"
+                  AutomationProperties.Name="{loc:Tr NavAbout}">
             <StackPanel Orientation="Horizontal" Spacing="12">
-              <TextBlock Text="ⓘ" Width="18" FontSize="16"
-                         HorizontalAlignment="Center"
-                         VerticalAlignment="Center"/>
+              <PathIcon Data="{StaticResource InfoIcon}" Width="18" Height="18"/>
               <TextBlock Text="{loc:Tr NavAbout}" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>

@@ -37,24 +37,28 @@
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Spacing="2">
                     <TextBlock Text="{loc:Tr ToolsTextToEncrypt}" FontSize="15" FontWeight="SemiBold"/>
-                    <TextBlock Text="{loc:Tr ToolsTextLimitHint}" FontSize="11"
+                    <TextBlock Text="{loc:Tr ToolsTextLimitHint}" FontSize="12"
                                Foreground="{DynamicResource SecondaryTextBrush}"/>
                   </StackPanel>
                   <TextBlock Grid.Column="1" Text="{Binding EncryptCharacterCount}"
-                             VerticalAlignment="Bottom" FontSize="11"
+                             VerticalAlignment="Bottom" FontSize="12"
                              Foreground="{DynamicResource SecondaryTextBrush}"/>
                 </Grid>
                 <TextBox Classes="tool-editor" Text="{Binding EncryptInput}"
-                         MaxLength="1000000" PlaceholderText="{loc:Tr ToolsEnterText}"/>
+                         MaxLength="1000000" PlaceholderText="{loc:Tr ToolsEnterText}" AutomationProperties.Name="{loc:Tr ToolsTextToEncrypt}"/>
                 <TextBlock Text="{loc:Tr Password}" FontWeight="Medium"/>
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBox Text="{Binding EncryptPassword}"
                            PasswordChar="{Binding EncryptPasswordChar}"
-                           PlaceholderText="{loc:Tr ToolsEnterPassword}"/>
+                           PlaceholderText="{loc:Tr ToolsEnterPassword}" AutomationProperties.Name="{loc:Tr Password}">
+                    <TextBox.KeyBindings>
+                      <KeyBinding Gesture="Enter" Command="{Binding EncryptTextCommand}"/>
+                    </TextBox.KeyBindings>
+                  </TextBox>
                   <Button Grid.Column="1" Margin="6,0,0,0" Width="38" Padding="8"
                           Theme="{StaticResource OutlinedButtonTheme}"
                           Command="{Binding ToggleEncryptPasswordCommand}"
-                          ToolTip.Tip="{loc:Tr TogglePassword}">
+                          ToolTip.Tip="{loc:Tr TogglePassword}" AutomationProperties.Name="{loc:Tr TogglePassword}">
                     <PathIcon Data="{StaticResource EyeIcon}" Width="17" Height="17"/>
                   </Button>
                 </Grid>
@@ -72,7 +76,7 @@
                     IsVisible="{Binding HasEncryptResult}">
               <StackPanel Spacing="8">
                 <TextBlock Text="{loc:Tr ToolsEncryptedResult}" FontSize="15" FontWeight="SemiBold"/>
-                <TextBox Classes="tool-result" Text="{Binding EncryptResult}"/>
+                <TextBox Classes="tool-result" Text="{Binding EncryptResult}" AutomationProperties.Name="{loc:Tr ToolsEncryptedResult}"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                   <Button Theme="{StaticResource OutlinedButtonTheme}" Command="{Binding CopyEncryptResultCommand}"
                           Content="{loc:Tr ToolsCopy}"/>
@@ -90,20 +94,24 @@
               <StackPanel Spacing="8">
                 <StackPanel Spacing="2">
                   <TextBlock Text="{loc:Tr ToolsEncryptedInput}" FontSize="15" FontWeight="SemiBold"/>
-                  <TextBlock Text="{loc:Tr ToolsAutoDetectHint}" FontSize="11"
+                  <TextBlock Text="{loc:Tr ToolsAutoDetectHint}" FontSize="12"
                              Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
                 </StackPanel>
                 <TextBox Classes="tool-editor" Text="{Binding DecryptInput}"
-                         MaxLength="6000000" PlaceholderText="{loc:Tr ToolsEncryptedInputPlaceholder}"/>
+                         MaxLength="6000000" PlaceholderText="{loc:Tr ToolsEncryptedInputPlaceholder}" AutomationProperties.Name="{loc:Tr ToolsEncryptedInput}"/>
                 <TextBlock Text="{loc:Tr Password}" FontWeight="Medium"/>
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBox Text="{Binding DecryptPassword}"
                            PasswordChar="{Binding DecryptPasswordChar}"
-                           PlaceholderText="{loc:Tr ToolsEnterPassword}"/>
+                           PlaceholderText="{loc:Tr ToolsEnterPassword}" AutomationProperties.Name="{loc:Tr Password}">
+                    <TextBox.KeyBindings>
+                      <KeyBinding Gesture="Enter" Command="{Binding DecryptTextCommand}"/>
+                    </TextBox.KeyBindings>
+                  </TextBox>
                   <Button Grid.Column="1" Margin="6,0,0,0" Width="38" Padding="8"
                           Theme="{StaticResource OutlinedButtonTheme}"
                           Command="{Binding ToggleDecryptPasswordCommand}"
-                          ToolTip.Tip="{loc:Tr TogglePassword}">
+                          ToolTip.Tip="{loc:Tr TogglePassword}" AutomationProperties.Name="{loc:Tr TogglePassword}">
                     <PathIcon Data="{StaticResource EyeIcon}" Width="17" Height="17"/>
                   </Button>
                 </Grid>
@@ -121,7 +129,7 @@
                     IsVisible="{Binding HasDecryptResult}">
               <StackPanel Spacing="8">
                 <TextBlock Text="{loc:Tr ToolsDecryptedResult}" FontSize="15" FontWeight="SemiBold"/>
-                <TextBox Classes="tool-result" Text="{Binding DecryptResult}"/>
+                <TextBox Classes="tool-result" Text="{Binding DecryptResult}" AutomationProperties.Name="{loc:Tr ToolsDecryptedResult}"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                   <Button Theme="{StaticResource OutlinedButtonTheme}" Command="{Binding CopyDecryptResultCommand}"
                           Content="{loc:Tr ToolsCopy}"/>
@@ -140,15 +148,15 @@
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Spacing="2">
                     <TextBlock Text="{loc:Tr ToolsTextToHash}" FontSize="15" FontWeight="SemiBold"/>
-                    <TextBlock Text="{loc:Tr ToolsShaHint}" FontSize="11"
+                    <TextBlock Text="{loc:Tr ToolsShaHint}" FontSize="12"
                                Foreground="{DynamicResource SecondaryTextBrush}"/>
                   </StackPanel>
                   <TextBlock Grid.Column="1" Text="{Binding ShaCharacterCount}"
-                             VerticalAlignment="Bottom" FontSize="11"
+                             VerticalAlignment="Bottom" FontSize="12"
                              Foreground="{DynamicResource SecondaryTextBrush}"/>
                 </Grid>
                 <TextBox Classes="tool-editor" Text="{Binding ShaInput}" MaxLength="1000000"
-                         PlaceholderText="{loc:Tr ToolsEnterText}"/>
+                         PlaceholderText="{loc:Tr ToolsEnterText}" AutomationProperties.Name="{loc:Tr ToolsTextToHash}"/>
                 <StackPanel Orientation="Horizontal" Spacing="18">
                   <TextBlock Text="{loc:Tr ToolsOutputFormat}" FontWeight="Medium" VerticalAlignment="Center"/>
                   <RadioButton Content="HEX" IsChecked="{Binding ShaUseHex}" GroupName="ShaFormat"/>
@@ -168,7 +176,7 @@
                     IsVisible="{Binding HasShaResult}">
               <StackPanel Spacing="8">
                 <TextBlock Text="{loc:Tr ToolsShaResult}" FontSize="15" FontWeight="SemiBold"/>
-                <TextBox Text="{Binding ShaResult}" IsReadOnly="True"/>
+                <TextBox Text="{Binding ShaResult}" IsReadOnly="True" AutomationProperties.Name="{loc:Tr ToolsShaResult}"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                   <Button Theme="{StaticResource OutlinedButtonTheme}" Command="{Binding CopyShaResultCommand}"
                           Content="{loc:Tr ToolsCopy}"/>
@@ -186,16 +194,16 @@
               <StackPanel Spacing="16">
                 <StackPanel Spacing="2">
                   <TextBlock Text="{loc:Tr ToolsPasswordGenerator}" FontSize="15" FontWeight="SemiBold"/>
-                  <TextBlock Text="{loc:Tr ToolsPasswordGeneratorHint}" FontSize="11"
+                  <TextBlock Text="{loc:Tr ToolsPasswordGeneratorHint}" FontSize="12"
                              Foreground="{DynamicResource SecondaryTextBrush}"/>
                 </StackPanel>
                 <Grid ColumnDefinitions="*,24,*">
                   <StackPanel Grid.Column="0" Spacing="8">
                     <TextBlock Text="{loc:Tr ToolsPasswordLength}" FontWeight="Medium"/>
                     <NumericUpDown Classes="no-direct-input" Value="{Binding PasswordLength}"
-                                   Minimum="4" Maximum="64" Increment="1" FormatString="0"/>
+                                   Minimum="4" Maximum="64" Increment="1" FormatString="0" AutomationProperties.Name="{loc:Tr ToolsPasswordLength}"/>
                     <Slider Value="{Binding PasswordLength}" Minimum="4" Maximum="64"
-                            TickFrequency="1" IsSnapToTickEnabled="True"/>
+                            TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="{loc:Tr ToolsPasswordLength}"/>
                   </StackPanel>
                   <StackPanel Grid.Column="2" Spacing="8">
                     <TextBlock Text="{loc:Tr ToolsCharacterGroups}" FontWeight="Medium"/>
@@ -223,7 +231,7 @@
               <StackPanel Spacing="8">
                 <TextBlock Text="{loc:Tr ToolsGeneratedPassword}" FontSize="15" FontWeight="SemiBold"/>
                 <Grid ColumnDefinitions="*,Auto">
-                  <TextBox Text="{Binding GeneratedPassword}" IsReadOnly="True" FontFamily="Consolas"/>
+                  <TextBox Text="{Binding GeneratedPassword}" IsReadOnly="True" FontFamily="Consolas" AutomationProperties.Name="{loc:Tr ToolsGeneratedPassword}"/>
                   <Button Grid.Column="1" Margin="8,0,0,0" Theme="{StaticResource OutlinedButtonTheme}"
                           Command="{Binding CopyGeneratedPasswordCommand}" Content="{loc:Tr ToolsCopy}"/>
                 </Grid>

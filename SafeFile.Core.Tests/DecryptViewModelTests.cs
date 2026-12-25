@@ -206,6 +206,63 @@ public sealed class DecryptViewModelTests
         Assert.Empty(errors.Messages);
     }
 
+    [Fact]
+    public async Task Decrypt_IsReadyOnlyWithAValidVaultAndAPassword()
+    {
+        using var temp = new TempDirectory();
+        var (firstPart, _) = await CreateVaultInPartsAsync(temp.Path);
+        var viewModel = CreateViewModel(temp.Path, new RecordingErrorDialog());
+        // Scan progress arrives on the thread pool here, where there is no UI thread.
+        var changed = new System.Collections.Concurrent.ConcurrentQueue<string?>();
+        viewModel.PropertyChanged += (_, e) => changed.Enqueue(e.PropertyName);
+
+        Assert.False(viewModel.CanDecrypt);
+        Assert.Equal(Text("DecryptSelectionRequired"), viewModel.ReadinessHint);
+
+        await viewModel.AddDroppedSourcesAsync([firstPart]);
+        Assert.False(viewModel.CanDecrypt);
+        Assert.Equal(Text("DecryptPasswordRequired"), viewModel.ReadinessHint);
+        Assert.False(viewModel.IsStatusProgressVisible);
+
+        changed.Clear();
+        viewModel.Password = "any-password";
+        Assert.True(viewModel.CanDecrypt);
+        Assert.False(viewModel.HasReadinessHint);
+        Assert.Contains(nameof(viewModel.CanDecrypt), changed);
+
+        viewModel.ClearItemsCommand.Execute(null);
+        Assert.False(viewModel.CanDecrypt);
+    }
+
+    [Fact]
+    public void Encrypt_IsReadyOnlyWithASourceAndALongEnoughPassword()
+    {
+        using var temp = new TempDirectory();
+        var source = Path.Combine(temp.Path, "plain.txt");
+        File.WriteAllText(source, "content");
+        var settings = new SettingsService();
+        var minimum = settings.Load().MinPasswordLength;
+        var viewModel = new EncryptViewModel(
+            new StubFilePicker(), new RecordingErrorDialog(), settings,
+            NullLogger<FileEncryptor>.Instance);
+
+        Assert.False(viewModel.CanEncrypt);
+        Assert.Equal(Text("SourceRequired"), viewModel.ReadinessHint);
+
+        viewModel.SelectSourceFiles([source]);
+        Assert.Equal(Text("PasswordRequired"), viewModel.ReadinessHint);
+
+        viewModel.Password = new string('a', minimum - 1);
+        Assert.False(viewModel.CanEncrypt);
+        Assert.True(viewModel.HasReadinessHint);
+
+        viewModel.Password = viewModel.ConfirmPassword = new string('a', minimum);
+        Assert.True(viewModel.CanEncrypt);
+        Assert.False(viewModel.HasReadinessHint);
+    }
+
+    private static string Text(string key) => LocalizationService.Instance.Get(key);
+
     private sealed class StubFilePicker : IFilePickerService
     {
         public IReadOnlyList<string> Folders { get; init; } = [];

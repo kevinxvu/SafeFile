@@ -289,4 +289,5 @@
   <data name="VaultFirstPartRequired" xml:space="preserve"><value>Select the first part, {0}, instead. The other parts are read automatically.</value></data>
   <data name="DeleteIncompleteOutput" xml:space="preserve"><value>Delete partial output if decryption fails or is cancelled</value></data>
   <data name="DeleteIncompleteOutputHint" xml:space="preserve"><value>The partial file or partly extracted folder is deleted permanently. When this is off, it is kept.</value></data>
+  <data name="DecryptOptions" xml:space="preserve"><value>Options</value></data>
 </root>
