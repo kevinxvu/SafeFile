@@ -16,6 +16,9 @@ internal sealed record ScannedVault(
 
     /// <summary>The first part found missing, for a vault in parts that is not complete.</summary>
     public string? MissingVolume { get; init; }
+
+    /// <summary>True when only later parts were found; <see cref="Path"/> then names the missing file.</summary>
+    public bool IsFirstVolumeMissing => MissingVolume == Path;
 }
 
 /// <summary>
@@ -77,6 +80,13 @@ internal static class VaultScanner
                 (file.Attributes & FileAttributes.ReparsePoint) == 0 &&
                 !PathUtil.IsExcluded(file.FullName, excluded))
                 yield return file.FullName;
+        }
+
+        // Later parts without a .001 are reported as a vault that fails, not skipped.
+        foreach (var firstPart in VaultVolumes.FindMissingFirstParts(directory.FullName))
+        {
+            if (!PathUtil.IsExcluded(firstPart, excluded))
+                yield return firstPart;
         }
 
         foreach (var child in directory.EnumerateDirectories())
