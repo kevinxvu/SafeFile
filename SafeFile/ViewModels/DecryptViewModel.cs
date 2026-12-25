@@ -759,7 +759,8 @@ public sealed partial class DecryptViewModel : ViewModelBase
                 failed > 0 ? F("FailureSuffix", failed) : "");
             IsPasswordCheckError = failed > 0;
             StatusAction = L("VerificationCompleted");
-            StatusDetails = PasswordCheckMessage;
+            // The result stands below the password; do not repeat it here.
+            StatusDetails = "";
             Logger.Information(
                 "Password verification completed: {VerifiedCount} verified, {FailedCount} failed",
                 verified,

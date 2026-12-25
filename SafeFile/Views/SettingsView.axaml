@@ -17,7 +17,7 @@
                 HorizontalAlignment="Stretch">
 
       <!-- Appearance -->
-      <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="18">
+      <Border Classes="card" Padding="18">
         <StackPanel Spacing="16">
           <StackPanel Spacing="3">
             <TextBlock Text="{loc:Tr Appearance}" FontSize="15" FontWeight="SemiBold"/>
@@ -55,7 +55,7 @@
       </Border>
 
       <!-- Performance -->
-      <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="18">
+      <Border Classes="card" Padding="18">
         <StackPanel Spacing="16">
           <StackPanel Spacing="3">
             <TextBlock Text="{loc:Tr Performance}" FontSize="15" FontWeight="SemiBold"/>
@@ -107,7 +107,7 @@
       </Border>
 
       <!-- Security -->
-      <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="18">
+      <Border Classes="card" Padding="18">
         <StackPanel Spacing="16">
           <StackPanel Spacing="3">
             <TextBlock Text="{loc:Tr Security}" FontSize="15" FontWeight="SemiBold"/>
@@ -118,7 +118,7 @@
           <Grid ColumnDefinitions="*,24,*">
             <StackPanel Grid.Column="0" Spacing="12">
               <TextBlock Text="{loc:Tr PasswordPolicy}" FontWeight="Medium"/>
-              <Grid ColumnDefinitions="*,110">
+              <Grid ColumnDefinitions="*,128">
                 <TextBlock Text="{loc:Tr MinimumPasswordLength}" VerticalAlignment="Center"/>
                 <NumericUpDown Grid.Column="1" Classes="no-direct-input"
                                Value="{Binding MinPasswordLength}"
@@ -133,8 +133,8 @@
 
             <StackPanel Grid.Column="2" Spacing="10">
               <TextBlock Text="Argon2id KDF" FontWeight="Medium"/>
-              <Grid ColumnDefinitions="*,110"
-                    RowDefinitions="32,32,32"
+              <Grid ColumnDefinitions="*,128"
+                    RowDefinitions="40,40,40"
                     RowSpacing="8">
                 <TextBlock Grid.Row="0" Text="{loc:Tr MemoryMb}" VerticalAlignment="Center"/>
                 <NumericUpDown Grid.Row="0" Grid.Column="1" Classes="no-direct-input"
@@ -167,7 +167,7 @@
       </Border>
 
       <!-- Output -->
-      <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="18">
+      <Border Classes="card" Padding="18">
         <StackPanel Spacing="14">
           <StackPanel Spacing="3">
             <TextBlock Text="{loc:Tr Output}" FontSize="15" FontWeight="SemiBold"/>
@@ -179,7 +179,11 @@
             <TextBlock Text="{loc:Tr EncryptedOutputFolder}" FontWeight="Medium"/>
             <Grid ColumnDefinitions="*,Auto">
               <TextBox Grid.Column="0" Text="{Binding DefaultOutputPath}"
-                       PlaceholderText="{loc:Tr SelectEncryptedOutputFolder}" AutomationProperties.Name="{loc:Tr EncryptedOutputFolder}"/>
+                       PlaceholderText="{loc:Tr SelectEncryptedOutputFolder}" AutomationProperties.Name="{loc:Tr EncryptedOutputFolder}">
+                <TextBox.InnerLeftContent>
+                  <PathIcon Classes="input-icon" Data="{StaticResource FolderIcon}"/>
+                </TextBox.InnerLeftContent>
+              </TextBox>
               <Button Grid.Column="1" Margin="8,0,0,0"
                       Theme="{StaticResource OutlinedButtonTheme}"
                       Command="{Binding BrowseOutputPathCommand}" AutomationProperties.Name="{loc:Tr Browse}">
@@ -195,7 +199,11 @@
             <TextBlock Text="{loc:Tr DecryptedOutputFolder}" FontWeight="Medium"/>
             <Grid ColumnDefinitions="*,Auto">
               <TextBox Grid.Column="0" Text="{Binding DefaultDecryptOutputPath}"
-                       PlaceholderText="{loc:Tr SelectDecryptedOutputFolder}" AutomationProperties.Name="{loc:Tr DecryptedOutputFolder}"/>
+                       PlaceholderText="{loc:Tr SelectDecryptedOutputFolder}" AutomationProperties.Name="{loc:Tr DecryptedOutputFolder}">
+                <TextBox.InnerLeftContent>
+                  <PathIcon Classes="input-icon" Data="{StaticResource FolderIcon}"/>
+                </TextBox.InnerLeftContent>
+              </TextBox>
               <Button Grid.Column="1" Margin="8,0,0,0"
                       Theme="{StaticResource OutlinedButtonTheme}"
                       Command="{Binding BrowseDecryptOutputPathCommand}" AutomationProperties.Name="{loc:Tr Browse}">

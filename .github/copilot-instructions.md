@@ -28,7 +28,7 @@
   format v1 fixes Argon2id at 64 MiB, 4 iterations, parallelism 2 and represents
   its binary `SFTX` payload as unprefixed Base64URL. Decrypt remains compatible
   with the legacy `SAFETEXT1.` prefix.
-- Text plaintext and SHA-256 input are limited to 1,000,000 .NET characters.
+- Text plaintext and hash input are limited to 1,000,000 .NET characters.
   Reject oversized encoded payloads and declared ciphertext lengths before
   expensive work or large attacker-controlled allocations.
 
@@ -115,11 +115,11 @@
   `AppSettings.MinPasswordLength`; Tools text and standalone-filename decryption
   require only a non-empty password for compatibility.
 
-## App-side folder-name protection
+## Folder-name protection
 
-- Implement folder-name protection in
-  `SafeFile/Services/FolderNameProtectionService`, outside production Core. It
-  may reuse Core's `TextCryptoService` to encrypt its manifest.
+- Folder-name protection lives in
+  `SafeFile.Core/Services/FolderNameProtectionService` and is shared by the
+  desktop app and the CLI. It uses `TextCryptoService` to encrypt its manifest.
 - Never rename the selected root. Change only descendant directory names;
   regular filenames and file contents remain untouched.
 - Store the SFTX-encrypted manifest as `.safefile-names` inside the selected
@@ -160,8 +160,16 @@
   text uses the shared `status` text class with `active`, `success`, `warning`,
   or `error`, bound to boolean view-model properties. Fluent controls take the
   accent set in `App.axaml`, not the Windows accent.
-- Encrypt and Decrypt pin their main action below the scrollable content, and
-  Decrypt pins its password there too. The main button is disabled while input is
+- Inputs share one style in `App.axaml`: 40 px high, 8 px corners, and a ring on
+  focus. Put an input's icon and its show/hide button inside it, through
+  `InnerLeftContent` and `InnerRightContent` with `InputButtonTheme`.
+- Cards use the `card` class, and option groups inside a card start with a
+  `group-title`. Use the icons in `App.axaml`, not emoji or text symbols.
+- A drop zone is centered with a primary button while it is empty. Once a source
+  is selected it becomes one row with outlined buttons, so that the main action
+  is the only primary button. Its dashed outline is a `drop-outline` rectangle.
+- Encrypt, Decrypt, and Folder Names pin their main action below the scrollable
+  content, and Decrypt pins its password there too. The main button is disabled while input is
   missing, and `ReadinessHint` says what is missing.
 - Enter in a password box runs the main action. Ctrl+1–7 switch pages, Ctrl+O
   picks files, and Ctrl+Shift+O picks a folder. Give every input and icon-only
@@ -171,6 +179,15 @@
   vaults under the configured encrypted-output root; a failed file does not
   prevent later selected files from being attempted. Do not accept a mixed
   file-and-folder drop as one selection.
+- With two or more files selected, the user may instead put them in one named
+  vault (`EncryptBundleZipAsync`). The files must have different names, compared
+  without case. The name defaults to that of the first file's folder. With
+  encrypted file names the chosen method names the vault: hide the name box and
+  show the name of the decrypted folder instead.
+- Every mode except PerFile can write the vault in parts
+  (`FileEncryptor.VolumeSizeBytes`). Part sizes are fixed presets in
+  decimal units (2 GB is 2,000,000,000 bytes), each larger
+  than the biggest chunk size plus `VaultVolumes.Overhead`; off by default.
 - Multi-file encryption progress is weighted by the selected files' total byte
   size. The source summary shows the selection count; its filename and path
   tooltips list every selected item on numbered lines.
@@ -212,6 +229,7 @@
   panel, visually truncate the vault and authenticated original filename with
   an ellipsis. Their tooltips show the full source path and complete original
   filename respectively.
+- Show the progress bar of a queued vault only once its decryption has started.
 - Lock every picker, drop zone, queue mutation, password field, and option while
   `IsDecrypting` is true. A batch failure must not stop subsequent valid vaults;
   preserve each row's result and show the aggregate result after the batch.
@@ -254,7 +272,7 @@
 - Every submit-time failure on encryption, decryption, Tools, Settings, and Logs is
   shown through `IErrorDialogService`, not as inline error text.
 - The Tools page contains four compact tabs: Encrypt text, Decrypt text,
-  SHA-256 Hash, and Password generator. Encrypt/decrypt text automatically use
+  Hash, and Password generator. Encrypt/decrypt text automatically use
   the self-contained Base64URL text format. Decrypt auto-detects text through
   the decoded `SFTX` magic; otherwise it treats the input as a standalone AES
   encrypted filename. The `.safe` suffix is optional in this form. A 64-hex
@@ -262,8 +280,10 @@
   offer vault selection.
 - Encrypt text and decrypted plaintext can be copied or saved. Their suggested
   filename is `lowercase_hex(SHA256(UTF8(original content))) + ".txt"`.
-  Decrypted standalone filenames can only be copied. SHA-256 Hash supports HEX
-  and Base64 output, copy, and save.
+  Decrypted standalone filenames can only be copied. Hash offers MD5,
+  SHA-1, SHA-256 (default), SHA-384, and SHA-512 from .NET only, with HEX and
+  Base64 output. The result can be copied but not saved. Warn that MD5 and SHA-1 are not secure, and
+  clear the result when the text changes.
 - Password generation uses `RandomNumberGenerator`, defaults to 10 characters,
   and accepts lengths 4–64. At least one group must be selected, and every
   selected uppercase, lowercase, number, or special-character group must occur
@@ -288,7 +308,7 @@
   recreate the Settings page.
 - Main navigation includes Encrypt, Decrypt, Folder Names, Tools, Logs,
   Settings, and About. Cache the Folder Names ViewModel. Its manifest warning
-  belongs below the action card at the bottom of its scrollable content. About
+  belongs at the bottom of its scrollable content. About
   shows product/security/privacy information, runtime details, MIT licensing,
   copyable system information, and access to the log folder.
 - Serilog is the only application logging pipeline. Write structured events to
@@ -341,7 +361,7 @@
   enabled, and never delete a collision after `FileMode.CreateNew` fails.
 - Retain coverage for `ReadVaultMetadataAsync`, including wrong-password
   rejection and full long-filename recovery.
-- Retain app-side folder-name tests for AES/SHA-256/MD5 round trips, incremental folders
+- Retain folder-name tests for AES/SHA-256/MD5 round trips, incremental folders
   below protected parents, excluded-branch mapping preservation, root/file
   preservation, manifest lifecycle, post-operation action enablement, and
   resumable cancellation. Retain queue tests proving that decryption exclusions

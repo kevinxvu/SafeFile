@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -44,10 +45,11 @@ public sealed partial class ToolsViewModel : ViewModelBase
     [ObservableProperty] private bool _decryptResultIsFileName;
     [ObservableProperty] private string _decryptStatus = "";
 
-    [ObservableProperty] private string _shaInput = "";
-    [ObservableProperty] private string _shaResult = "";
-    [ObservableProperty] private bool _shaUseHex = true;
-    [ObservableProperty] private string _shaStatus = "";
+    [ObservableProperty] private string _hashInput = "";
+    [ObservableProperty] private string _hashResult = "";
+    [ObservableProperty] private bool _hashUseHex = true;
+    [ObservableProperty] private HashAlgorithmOption _selectedHashAlgorithm = DefaultHashAlgorithm;
+    [ObservableProperty] private string _hashStatus = "";
 
     [ObservableProperty] private int _passwordLength = 10;
     [ObservableProperty] private bool _includeUppercase = true;
@@ -57,6 +59,28 @@ public sealed partial class ToolsViewModel : ViewModelBase
     [ObservableProperty] private bool _excludeAmbiguousCharacters;
     [ObservableProperty] private string _generatedPassword = "";
     [ObservableProperty] private string _generatorStatus = "";
+
+    public sealed record HashAlgorithmOption(string Name, TextHashAlgorithm Algorithm)
+    {
+        public override string ToString() => Name;
+    }
+
+    private static readonly HashAlgorithmOption DefaultHashAlgorithm =
+        new("SHA-256", TextHashAlgorithm.Sha256);
+
+    public IReadOnlyList<HashAlgorithmOption> HashAlgorithms { get; } =
+    [
+        new("MD5", TextHashAlgorithm.Md5),
+        new("SHA-1", TextHashAlgorithm.Sha1),
+        DefaultHashAlgorithm,
+        new("SHA-384", TextHashAlgorithm.Sha384),
+        new("SHA-512", TextHashAlgorithm.Sha512)
+    ];
+
+    /// <summary>MD5 and SHA-1: fine for comparing, not for security.</summary>
+    public bool IsLegacyHash =>
+        SelectedHashAlgorithm.Algorithm is TextHashAlgorithm.Md5 or TextHashAlgorithm.Sha1;
+    public bool CanCalculateHash => HashInput.Length > 0;
 
     private string _encryptSuggestedFileName = "encrypted-text.txt";
     private string _decryptSuggestedFileName = "decrypted-text.txt";
@@ -68,36 +92,35 @@ public sealed partial class ToolsViewModel : ViewModelBase
     public bool HasEncryptResult => EncryptResult.Length > 0;
     public bool HasDecryptResult => DecryptResult.Length > 0;
     public bool CanSaveDecryptResult => HasDecryptResult && !DecryptResultIsFileName;
-    public bool HasShaResult => ShaResult.Length > 0;
+    public bool HasHashResult => HashResult.Length > 0;
     public bool HasGeneratedPassword => GeneratedPassword.Length > 0;
-    public bool ShaUseBase64
+    public bool HashUseBase64
     {
-        get => !ShaUseHex;
+        get => !HashUseHex;
         set
         {
             if (value)
-                ShaUseHex = false;
+                HashUseHex = false;
         }
     }
     public string EncryptCharacterCount => F("ToolsCharacterCount", EncryptInput.Length, MaximumTextCharacters);
-    public string ShaCharacterCount => F("ToolsCharacterCount", ShaInput.Length, MaximumTextCharacters);
+    public string HashCharacterCount => F("ToolsCharacterCount", HashInput.Length, MaximumTextCharacters);
 
     public IAsyncRelayCommand EncryptTextCommand { get; }
     public IAsyncRelayCommand DecryptTextCommand { get; }
-    public IRelayCommand CalculateShaCommand { get; }
+    public IRelayCommand CalculateHashCommand { get; }
     public IRelayCommand GeneratePasswordCommand { get; }
     public IRelayCommand ToggleEncryptPasswordCommand { get; }
     public IRelayCommand ToggleDecryptPasswordCommand { get; }
     public IRelayCommand ClearEncryptCommand { get; }
     public IRelayCommand ClearDecryptCommand { get; }
-    public IRelayCommand ClearShaCommand { get; }
+    public IRelayCommand ClearHashCommand { get; }
     public IAsyncRelayCommand CopyEncryptResultCommand { get; }
     public IAsyncRelayCommand CopyDecryptResultCommand { get; }
-    public IAsyncRelayCommand CopyShaResultCommand { get; }
+    public IAsyncRelayCommand CopyHashResultCommand { get; }
     public IAsyncRelayCommand CopyGeneratedPasswordCommand { get; }
     public IAsyncRelayCommand SaveEncryptResultCommand { get; }
     public IAsyncRelayCommand SaveDecryptResultCommand { get; }
-    public IAsyncRelayCommand SaveShaResultCommand { get; }
 
     public ToolsViewModel(
         IFilePickerService filePicker,
@@ -114,26 +137,38 @@ public sealed partial class ToolsViewModel : ViewModelBase
 
         EncryptTextCommand = new AsyncRelayCommand(EncryptTextAsync);
         DecryptTextCommand = new AsyncRelayCommand(DecryptTextAsync);
-        CalculateShaCommand = new RelayCommand(CalculateSha);
+        CalculateHashCommand = new RelayCommand(CalculateHash);
         GeneratePasswordCommand = new RelayCommand(GeneratePassword);
         ToggleEncryptPasswordCommand = new RelayCommand(() => ShowEncryptPassword = !ShowEncryptPassword);
         ToggleDecryptPasswordCommand = new RelayCommand(() => ShowDecryptPassword = !ShowDecryptPassword);
         ClearEncryptCommand = new RelayCommand(ClearEncrypt);
         ClearDecryptCommand = new RelayCommand(ClearDecrypt);
-        ClearShaCommand = new RelayCommand(ClearSha);
+        ClearHashCommand = new RelayCommand(ClearHash);
         CopyEncryptResultCommand = new AsyncRelayCommand(() => CopyAsync(EncryptResult, status => EncryptStatus = status));
         CopyDecryptResultCommand = new AsyncRelayCommand(() => CopyAsync(DecryptResult, status => DecryptStatus = status));
-        CopyShaResultCommand = new AsyncRelayCommand(() => CopyAsync(ShaResult, status => ShaStatus = status));
+        CopyHashResultCommand = new AsyncRelayCommand(() => CopyAsync(HashResult, status => HashStatus = status));
         CopyGeneratedPasswordCommand = new AsyncRelayCommand(() => CopyAsync(GeneratedPassword, status => GeneratorStatus = status));
         SaveEncryptResultCommand = new AsyncRelayCommand(() => SaveAsync(EncryptResult, _encryptSuggestedFileName, status => EncryptStatus = status));
         SaveDecryptResultCommand = new AsyncRelayCommand(() => SaveAsync(DecryptResult, _decryptSuggestedFileName, status => DecryptStatus = status));
-        SaveShaResultCommand = new AsyncRelayCommand(() => SaveAsync(ShaResult, TextCryptoService.ComputeSha256Hex(ShaInput) + ".txt", status => ShaStatus = status));
     }
 
     partial void OnShowEncryptPasswordChanged(bool value) => OnPropertyChanged(nameof(EncryptPasswordChar));
     partial void OnShowDecryptPasswordChanged(bool value) => OnPropertyChanged(nameof(DecryptPasswordChar));
     partial void OnEncryptInputChanged(string value) => OnPropertyChanged(nameof(EncryptCharacterCount));
-    partial void OnShaInputChanged(string value) => OnPropertyChanged(nameof(ShaCharacterCount));
+    partial void OnHashInputChanged(string value)
+    {
+        OnPropertyChanged(nameof(HashCharacterCount));
+        OnPropertyChanged(nameof(CanCalculateHash));
+        // The shown hash no longer belongs to this text.
+        HashResult = "";
+        HashStatus = "";
+    }
+    partial void OnSelectedHashAlgorithmChanged(HashAlgorithmOption value)
+    {
+        OnPropertyChanged(nameof(IsLegacyHash));
+        if (HasHashResult)
+            CalculateHash();
+    }
     partial void OnEncryptResultChanged(string value) => OnPropertyChanged(nameof(HasEncryptResult));
     partial void OnDecryptResultChanged(string value)
     {
@@ -141,13 +176,13 @@ public sealed partial class ToolsViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanSaveDecryptResult));
     }
     partial void OnDecryptResultIsFileNameChanged(bool value) => OnPropertyChanged(nameof(CanSaveDecryptResult));
-    partial void OnShaResultChanged(string value) => OnPropertyChanged(nameof(HasShaResult));
+    partial void OnHashResultChanged(string value) => OnPropertyChanged(nameof(HasHashResult));
     partial void OnGeneratedPasswordChanged(string value) => OnPropertyChanged(nameof(HasGeneratedPassword));
-    partial void OnShaUseHexChanged(bool value)
+    partial void OnHashUseHexChanged(bool value)
     {
-        OnPropertyChanged(nameof(ShaUseBase64));
-        if (ShaResult.Length > 0)
-            CalculateSha();
+        OnPropertyChanged(nameof(HashUseBase64));
+        if (HashResult.Length > 0)
+            CalculateHash();
     }
 
     private async Task EncryptTextAsync()
@@ -261,21 +296,23 @@ public sealed partial class ToolsViewModel : ViewModelBase
         return fileName + ".safe";
     }
 
-    private void CalculateSha()
+    private void CalculateHash()
     {
-        if (!ValidateTextLength(ShaInput, "CannotCalculateSha"))
+        if (!CanCalculateHash)
+            return;
+        if (!ValidateTextLength(HashInput, "CannotCalculateHash"))
             return;
         try
         {
-            ShaResult = ShaUseHex
-                ? TextCryptoService.ComputeSha256Hex(ShaInput)
-                : TextCryptoService.ComputeSha256Base64(ShaInput);
-            ShaStatus = L("ToolsHashCalculated");
+            HashResult = HashUseHex
+                ? TextCryptoService.ComputeHashHex(HashInput, SelectedHashAlgorithm.Algorithm)
+                : TextCryptoService.ComputeHashBase64(HashInput, SelectedHashAlgorithm.Algorithm);
+            HashStatus = F("ToolsHashCalculated", SelectedHashAlgorithm.Name);
         }
         catch (Exception ex)
         {
-            Logger.Error(ex, "SHA-256 calculation failed");
-            _ = ShowErrorAsync(ex.Message, L("CannotCalculateSha"));
+            Logger.Error(ex, "Hash calculation failed");
+            _ = ShowErrorAsync(ex.Message, L("CannotCalculateHash"));
         }
     }
 
@@ -340,7 +377,7 @@ public sealed partial class ToolsViewModel : ViewModelBase
 
     private void ClearEncrypt() { EncryptInput = ""; EncryptPassword = ""; EncryptResult = ""; EncryptStatus = ""; }
     private void ClearDecrypt() { DecryptInput = ""; DecryptPassword = ""; DecryptResult = ""; DecryptResultIsFileName = false; DecryptStatus = ""; }
-    private void ClearSha() { ShaInput = ""; ShaResult = ""; ShaStatus = ""; }
+    private void ClearHash() { HashInput = ""; HashResult = ""; HashStatus = ""; }
     private Task ShowErrorAsync(string message, string title) => _errorDialog.ShowErrorAsync(message, title);
     private static string L(string key) => LocalizationService.Instance.Get(key);
     private static string F(string key, params object[] args) =>

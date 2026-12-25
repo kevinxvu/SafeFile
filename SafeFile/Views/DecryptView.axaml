@@ -10,7 +10,7 @@
       <StackPanel Margin="24,16,24,24" Spacing="16">
 
         <!-- Unified file/folder picker -->
-        <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16"
+        <Border Classes="card" Padding="16"
                 IsEnabled="{Binding !IsBusy}">
           <StackPanel Spacing="10">
             <StackPanel Spacing="2" IsVisible="{Binding !HasItems}">
@@ -21,31 +21,44 @@
             </StackPanel>
 
             <Border x:Name="DropZone" Classes="source-drop-zone"
-                    Classes.compact="{Binding HasItems}"
-                    BorderThickness="2" CornerRadius="6"
                     DragDrop.AllowDrop="True"
                     DragDrop.DragEnter="OnDragEnter"
                     DragDrop.DragLeave="OnDragLeave"
                     DragDrop.DragOver="OnDragOver"
                     DragDrop.Drop="OnDrop">
-              <Grid ColumnDefinitions="*,Auto" Margin="20,8">
-                <StackPanel VerticalAlignment="Center" Spacing="5">
-                  <StackPanel Orientation="Horizontal" Spacing="10">
-                    <PathIcon Data="{StaticResource FolderIcon}"
-                              Width="28" Height="28"
-                              Foreground="{DynamicResource SecondaryTextBrush}"/>
-                    <StackPanel VerticalAlignment="Center">
-                      <TextBlock Text="{loc:Tr DropDecryptSources}"
-                                 FontSize="13" FontWeight="Medium"/>
-                      <TextBlock Text="{loc:Tr DuplicatesIgnored}"
-                                 IsVisible="{Binding !HasItems}"
-                                 FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                    </StackPanel>
+              <Panel>
+                <Rectangle Classes="drop-outline"/>
+                <StackPanel HorizontalAlignment="Center" Spacing="4" Margin="22,18"
+                            IsVisible="{Binding !HasItems}">
+                  <PathIcon Data="{StaticResource FolderIcon}" Width="34" Height="34" Margin="0,0,0,4"
+                            Foreground="{DynamicResource AccentBrush}"/>
+                  <TextBlock Text="{loc:Tr DropDecryptSources}" FontSize="14" FontWeight="SemiBold"
+                             TextAlignment="Center" TextWrapping="Wrap"/>
+                  <TextBlock Text="{loc:Tr DuplicatesIgnored}" FontSize="12"
+                             TextAlignment="Center" TextWrapping="Wrap"
+                             Foreground="{DynamicResource SecondaryTextBrush}"/>
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
+                              Spacing="8" Margin="0,8,0,0">
+                    <Button Theme="{StaticResource PrimaryButtonTheme}"
+                            Command="{Binding BrowseSourceCommand}" ToolTip.Tip="Ctrl+O"
+                            Content="{loc:Tr SelectFiles}"/>
+                    <Button Theme="{StaticResource OutlinedButtonTheme}"
+                            Command="{Binding BrowseSourceFolderCommand}" ToolTip.Tip="Ctrl+Shift+O"
+                            Content="{loc:Tr SelectFolder}"/>
                   </StackPanel>
                 </StackPanel>
+              <Grid ColumnDefinitions="*,Auto" Margin="16,8"
+                    IsVisible="{Binding HasItems}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,0,12,0"
+                      VerticalAlignment="Center">
+                  <PathIcon Data="{StaticResource FolderIcon}" Width="24" Height="24"
+                            Foreground="{DynamicResource AccentBrush}"/>
+                  <TextBlock Grid.Column="1" Text="{loc:Tr DropDecryptSources}"
+                             VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </Grid>
                 <StackPanel Grid.Column="1" Orientation="Horizontal"
                             VerticalAlignment="Center" Spacing="8">
-                  <Button Theme="{StaticResource PrimaryButtonTheme}"
+                  <Button Theme="{StaticResource OutlinedButtonTheme}"
                           Command="{Binding BrowseSourceCommand}" ToolTip.Tip="Ctrl+O">
                     <TextBlock Text="{loc:Tr SelectFiles}"/>
                   </Button>
@@ -55,19 +68,14 @@
                   </Button>
                 </StackPanel>
               </Grid>
+              </Panel>
             </Border>
-          </StackPanel>
-        </Border>
 
-        <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16,10"
-                IsVisible="{Binding HasFolderSources}" IsEnabled="{Binding !IsBusy}">
-          <StackPanel Spacing="10">
+            <StackPanel Spacing="6" IsVisible="{Binding HasFolderSources}">
             <Grid ColumnDefinitions="*,Auto,Auto">
-              <StackPanel Spacing="2">
-                <TextBlock Text="{loc:Tr ExcludedFolders}" FontSize="15" FontWeight="SemiBold"/>
-                <TextBlock Text="{loc:Tr DecryptExcludedFoldersHint}" FontSize="12"
-                           Foreground="{DynamicResource SecondaryTextBrush}"/>
-              </StackPanel>
+              <TextBlock Text="{loc:Tr ExcludedFolders}" FontWeight="Medium"
+                         VerticalAlignment="Center"
+                         ToolTip.Tip="{loc:Tr DecryptExcludedFoldersHint}"/>
               <Button Grid.Column="1" Margin="8,0" Theme="{StaticResource OutlinedButtonTheme}"
                       Command="{Binding ClearExcludedFoldersCommand}"
                       IsVisible="{Binding HasExcludedFolders}" Content="{loc:Tr ClearAll}"/>
@@ -85,17 +93,18 @@
                                    ToolTip.Tip="{Binding FullPath}" Foreground="{DynamicResource SecondaryTextBrush}"/>
                       </StackPanel>
                       <Button Grid.Column="1" Command="{Binding RemoveCommand}"
-                              Theme="{StaticResource OutlinedButtonTheme}" Content="×" AutomationProperties.Name="{loc:Tr RemoveFromList}"/>
+                              Theme="{StaticResource InputButtonTheme}" Margin="0" ToolTip.Tip="{loc:Tr RemoveFromList}" AutomationProperties.Name="{loc:Tr RemoveFromList}"><PathIcon Data="{StaticResource CloseIcon}" Width="12" Height="12"/></Button>
                     </Grid>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </StackPanel>
           </StackPanel>
         </Border>
 
         <!-- Batch queue -->
-        <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16">
+        <Border Classes="card" Padding="16">
           <Grid RowDefinitions="Auto,Auto,*">
             <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
               <StackPanel Orientation="Horizontal" Spacing="10">
@@ -150,9 +159,9 @@
                             VerticalAlignment="Center" Spacing="7">
                   <PathIcon Data="{StaticResource FolderIcon}" Width="30"
                             Height="30" Foreground="{DynamicResource DisabledTextBrush}"/>
-                  <TextBlock Text="{loc:Tr NoVaults}"
+                  <TextBlock Text="{loc:Tr NoVaults}" HorizontalAlignment="Center"
                              Foreground="{DynamicResource SecondaryTextBrush}"/>
-                  <TextBlock Text="{loc:Tr SelectToBegin}"
+                  <TextBlock Text="{loc:Tr SelectToBegin}" HorizontalAlignment="Center"
                              FontSize="12" Foreground="{DynamicResource DisabledTextBrush}"/>
                 </StackPanel>
               </Border>
@@ -166,6 +175,10 @@
                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,1,1"
                        IsVisible="{Binding HasItems}">
                 <ListBox.Styles>
+                  <Style Selector="TextBlock.original-name.locked">
+                    <Setter Property="Margin" Value="20,0,0,0"/>
+                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                  </Style>
                   <Style Selector="ListBoxItem" x:DataType="vm:DecryptQueueItem">
                     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                     <Setter Property="Padding" Value="10,5"/>
@@ -199,7 +212,13 @@
                                    FontSize="11"
                                    Foreground="{DynamicResource SecondaryTextBrush}"/>
                       </StackPanel>
-                      <TextBlock Grid.Column="4"
+                      <PathIcon Grid.Column="4" Data="{StaticResource LockIcon}"
+                                Width="13" Height="13"
+                                HorizontalAlignment="Left" VerticalAlignment="Center"
+                                IsVisible="{Binding IsNameLocked}"
+                                Foreground="{DynamicResource SecondaryTextBrush}"/>
+                      <TextBlock Grid.Column="4" Classes="original-name"
+                                 Classes.locked="{Binding IsNameLocked}"
                                  Text="{Binding OriginalFileName}"
                                  TextTrimming="CharacterEllipsis"
                                  ClipToBounds="True"
@@ -220,7 +239,7 @@
                                  Foreground="{DynamicResource TertiaryTextBrush}"/>
                       <StackPanel Grid.Column="8" Grid.RowSpan="2" Spacing="3"
                                   VerticalAlignment="Center"
-                                  IsVisible="{Binding IsValid}"
+                                  IsVisible="{Binding HasProgress}"
                                   ClipToBounds="True">
                         <TextBlock Text="{Binding ProgressText}"
                                    FontSize="11"
@@ -244,14 +263,11 @@
                                  VerticalAlignment="Center"
                                  ToolTip.Tip="{Binding ErrorMessage}"/>
                       <Button Grid.Column="11" Grid.RowSpan="2" Width="28" Height="28"
-                              Padding="0" Background="Transparent"
+                              Margin="0" Theme="{StaticResource InputButtonTheme}"
                               Command="{Binding RemoveCommand}"
                               IsEnabled="{Binding !IsLocked}"
-                              VerticalAlignment="Center"
                               ToolTip.Tip="{loc:Tr RemoveFromList}" AutomationProperties.Name="{loc:Tr RemoveFromList}">
-                        <TextBlock Text="×" FontSize="18"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"/>
+                        <PathIcon Data="{StaticResource CloseIcon}" Width="12" Height="12"/>
                       </Button>
                     </Grid>
                   </DataTemplate>
@@ -263,7 +279,7 @@
 
         <!-- Options and selected-item details -->
         <Grid ColumnDefinitions="3*,16,2*">
-          <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16"
+          <Border Grid.Column="0" Classes="card" Padding="16"
                   VerticalAlignment="Top"
                   IsEnabled="{Binding !IsBusy}">
             <StackPanel Spacing="6">
@@ -281,8 +297,7 @@
             </StackPanel>
           </Border>
 
-          <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}"
-                  CornerRadius="8" Padding="10">
+          <Border Grid.Column="2" Classes="card" Padding="10">
             <StackPanel Spacing="14" Margin="6">
               <TextBlock Text="{loc:Tr FileDetails}"
                          FontSize="16" FontWeight="SemiBold"/>
@@ -362,7 +377,7 @@
             BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="0,1,0,0" Padding="24,12">
       <StackPanel Spacing="10">
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8"
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"
               IsEnabled="{Binding !IsBusy}">
           <TextBox Text="{Binding Password}"
                    PasswordChar="{Binding PasswordChar}"
@@ -371,16 +386,24 @@
             <TextBox.KeyBindings>
               <KeyBinding Gesture="Enter" Command="{Binding DecryptCommand}"/>
             </TextBox.KeyBindings>
+            <TextBox.InnerLeftContent>
+              <PathIcon Classes="input-icon" Data="{StaticResource LockIcon}"/>
+            </TextBox.InnerLeftContent>
+            <TextBox.InnerRightContent>
+              <Button Theme="{StaticResource InputButtonTheme}"
+                      Command="{Binding TogglePasswordVisibilityCommand}"
+                      ToolTip.Tip="{loc:Tr TogglePassword}"
+                      AutomationProperties.Name="{loc:Tr TogglePassword}">
+                <Panel>
+                  <PathIcon Data="{StaticResource EyeIcon}" Width="17" Height="17" IsVisible="{Binding !ShowPassword}"/>
+                  <PathIcon Data="{StaticResource EyeOffIcon}" Width="17" Height="17" IsVisible="{Binding ShowPassword}"/>
+                </Panel>
+              </Button>
+            </TextBox.InnerRightContent>
           </TextBox>
-          <Button Grid.Column="1" Width="38" Padding="8"
-                  Theme="{StaticResource OutlinedButtonTheme}"
-                  Command="{Binding TogglePasswordVisibilityCommand}"
-                  ToolTip.Tip="{loc:Tr TogglePassword}" AutomationProperties.Name="{loc:Tr TogglePassword}">
-            <PathIcon Data="{StaticResource EyeIcon}" Width="17" Height="17"/>
-          </Button>
           <Button Theme="{StaticResource OutlinedButtonTheme}"
                   Command="{Binding CheckPasswordCommand}"
-                  Grid.Column="2"
+                  Grid.Column="1"
                   IsEnabled="{Binding CanDecrypt}" AutomationProperties.Name="{loc:Tr VerifyAll}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource LockIcon}" Width="15" Height="15"/>

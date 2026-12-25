@@ -4,6 +4,7 @@ using System.Text;
 using Avalonia.Platform.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
 using SafeFile.Core.Crypto;
+using SafeFile.Core.Format;
 using SafeFile.Core.IO;
 using SafeFile.Core.Models;
 using SafeFile.Core.Services;
@@ -15,6 +16,44 @@ namespace SafeFile.Core.Tests;
 public sealed class DecryptViewModelTests
 {
     private static readonly Argon2Parameters FastKdf = new(16_384, 1, 1);
+
+    [Theory]
+    [InlineData("", false, false, false)]
+    [InlineData("abc", true, false, false)]
+    [InlineData("abcdefgh", false, true, false)]
+    [InlineData("abcDEF123!", false, false, true)]
+    public void PasswordStrength_HasOneLevelForEachPassword(
+        string password, bool weak, bool medium, bool strong)
+    {
+        var viewModel = new EncryptViewModel(
+            new StubFilePicker(), new RecordingErrorDialog(), new SettingsService(),
+            NullLogger<FileEncryptor>.Instance)
+        { Password = password };
+
+        Assert.Equal(weak, viewModel.IsPasswordWeak);
+        Assert.Equal(medium, viewModel.IsPasswordMedium);
+        Assert.Equal(strong, viewModel.IsPasswordStrong);
+    }
+
+    [Fact]
+    public void QueueItem_ShowsProgressOnlyOnceStarted()
+    {
+        var item = new DecryptQueueItem(
+            "x.safe", "", "", 1, "1 B", DateTime.UtcNow, null, "", "", _ => { });
+        var changed = new List<string?>();
+        item.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        Assert.False(item.HasProgress);
+        Assert.False(item.IsNameLocked);
+
+        item.IsProcessing = true;
+        Assert.True(item.HasProgress);
+        Assert.Contains(nameof(item.HasProgress), changed);
+
+        item.Progress = 1;
+        item.IsProcessing = false;
+        Assert.True(item.HasProgress);
+    }
 
     [Fact]
     public async Task ExcludedFolder_FiltersQueue_AndClearRestoresVaults()
@@ -259,6 +298,192 @@ public sealed class DecryptViewModelTests
         viewModel.Password = viewModel.ConfirmPassword = new string('a', minimum);
         Assert.True(viewModel.CanEncrypt);
         Assert.False(viewModel.HasReadinessHint);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Encrypt_SeveralFiles_OneVaultEachOrOneForAll(bool bundle)
+    {
+        using var temp = new TempDirectory();
+        var files = new[] { "a.txt", "b.txt" }
+            .Select(name => Path.Combine(temp.Path, name)).ToArray();
+        foreach (var file in files)
+            await File.WriteAllTextAsync(file, "content of " + Path.GetFileName(file));
+        var errors = new RecordingErrorDialog();
+        var viewModel = CreateEncryptViewModel(temp.Path, errors, out var output);
+
+        viewModel.SelectSourceFiles(files);
+        viewModel.BundleFiles = bundle;
+        viewModel.BundleName = "my files";
+        viewModel.Password = viewModel.ConfirmPassword = PartsPassword;
+        await viewModel.EncryptCommand.ExecuteAsync(null);
+
+        Assert.Empty(errors.Messages);
+        Assert.Equal(
+            bundle ? ["my files.safe"] : ["a.txt.safe", "b.txt.safe"],
+            Directory.GetFiles(output).Select(Path.GetFileName).Order());
+        if (!bundle)
+            return;
+
+        var restored = Path.Combine(temp.Path, "restored");
+        await new FileEncryptor(consumerThreads: 2).DecryptFolderZipAsync(
+            Path.Combine(output, "my files.safe"), restored,
+            Encoding.UTF8.GetBytes(PartsPassword));
+        foreach (var file in files)
+            Assert.Equal(
+                await File.ReadAllTextAsync(file),
+                await File.ReadAllTextAsync(Path.Combine(restored, Path.GetFileName(file))));
+    }
+
+    [Fact]
+    public void Encrypt_Bundle_NeedsAValidNameAndDifferentFileNames()
+    {
+        using var temp = new TempDirectory();
+        var other = Directory.CreateDirectory(Path.Combine(temp.Path, "other")).FullName;
+        string[] files =
+        [
+            Path.Combine(temp.Path, "a.txt"), Path.Combine(temp.Path, "b.txt"),
+            Path.Combine(other, "A.txt")
+        ];
+        foreach (var file in files)
+            File.WriteAllText(file, "content");
+        var viewModel = CreateEncryptViewModel(temp.Path, new RecordingErrorDialog(), out _);
+        viewModel.SelectSourceFiles(files[..2]);
+        viewModel.Password = viewModel.ConfirmPassword = PartsPassword;
+        viewModel.BundleFiles = true;
+        Assert.Equal(Path.GetFileName(temp.Path), viewModel.BundleName);
+        Assert.True(viewModel.CanEncrypt);
+
+        foreach (var name in new[] { " ", "..", "a/b" })
+        {
+            viewModel.BundleName = name;
+            Assert.False(viewModel.CanEncrypt);
+            Assert.Equal(Text("BundleNameInvalid"), viewModel.ReadinessHint);
+
+            // With encrypted names the box is hidden, so its text cannot block.
+            viewModel.EncryptFileNames = true;
+            Assert.False(viewModel.IsBundleNameEditable);
+            Assert.True(viewModel.CanEncrypt);
+            Assert.Contains(Path.GetFileName(temp.Path), viewModel.BundleFolderHint);
+            viewModel.EncryptFileNames = false;
+            Assert.True(viewModel.IsBundleNameEditable);
+        }
+
+        // The first file is the same as before; the added one repeats its name.
+        viewModel.SelectSourceFiles(files);
+        Assert.False(viewModel.CanEncrypt);
+        viewModel.BundleFiles = false;
+        Assert.True(viewModel.CanEncrypt);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Encrypt_SplitVault_WritesPartsWithinTheLimit(bool bundle)
+    {
+        using var temp = new TempDirectory();
+        var large = Path.Combine(temp.Path, "large.bin");
+        var small = Path.Combine(temp.Path, "small.txt");
+        var content = RandomNumberGenerator.GetBytes(27 * 1_048_576);
+        await File.WriteAllBytesAsync(large, content);
+        await File.WriteAllTextAsync(small, "small");
+        var errors = new RecordingErrorDialog();
+        var viewModel = CreateEncryptViewModel(temp.Path, errors, out var output);
+
+        viewModel.SelectSourceFiles(bundle ? [large, small] : [large]);
+        viewModel.BundleFiles = bundle;
+        viewModel.BundleName = "bundle";
+        viewModel.SplitVault = true;
+        viewModel.SelectedVolumeSize = viewModel.VolumeSizeOptions[0];
+        viewModel.Password = viewModel.ConfirmPassword = PartsPassword;
+        await viewModel.EncryptCommand.ExecuteAsync(null);
+
+        Assert.Empty(errors.Messages);
+        var name = bundle ? "bundle.safe" : "large.bin.safe";
+        var parts = VaultVolumes.FindParts(Path.Combine(output, name + ".001"));
+        Assert.Equal(2, parts.Count);
+        Assert.Equal(2, Directory.GetFiles(output).Length);
+        Assert.All(parts, part => Assert.True(
+            new FileInfo(part).Length <= viewModel.SelectedVolumeSize.Bytes));
+
+        // The app opens the vault it wrote.
+        var decrypt = CreateViewModel(temp.Path, errors);
+        await decrypt.AddDroppedSourcesAsync([parts[0]]);
+        decrypt.Password = PartsPassword;
+        await decrypt.DecryptCommand.ExecuteAsync(null);
+        Assert.Empty(errors.Messages);
+        var restored = Directory.GetFiles(
+            decrypt.OutputPath, "large.bin", SearchOption.AllDirectories);
+        Assert.Equal(content, await File.ReadAllBytesAsync(Assert.Single(restored)));
+    }
+
+    [Theory]
+    [InlineData(OutputFileNameMode.Md5)]
+    [InlineData(OutputFileNameMode.Sha256)]
+    [InlineData(OutputFileNameMode.Aes)]
+    public async Task Encrypt_BundleWithEncryptedNames_HidesTheVaultName(OutputFileNameMode mode)
+    {
+        using var temp = new TempDirectory();
+        var files = new[] { "a.txt", "b.txt" }.Select(name => Path.Combine(temp.Path, name)).ToArray();
+        foreach (var file in files)
+            await File.WriteAllTextAsync(file, Path.GetFileName(file));
+        var errors = new RecordingErrorDialog();
+        var viewModel = CreateEncryptViewModel(temp.Path, errors, out var output);
+        viewModel.SelectSourceFiles(files);
+        viewModel.BundleFiles = true;
+        viewModel.BundleName = "secret";
+        viewModel.EncryptFileNames = true;
+        viewModel.SelectedOutputFileNameMode = mode;
+        viewModel.Password = viewModel.ConfirmPassword = PartsPassword;
+        await viewModel.EncryptCommand.ExecuteAsync(null);
+
+        Assert.Empty(errors.Messages);
+        var vault = Assert.Single(Directory.GetFiles(output));
+        Assert.DoesNotContain("secret", Path.GetFileName(vault));
+
+        var decrypt = CreateViewModel(temp.Path, errors);
+        await decrypt.AddDroppedSourcesAsync([vault]);
+        decrypt.Password = PartsPassword;
+        await decrypt.DecryptCommand.ExecuteAsync(null);
+        Assert.Empty(errors.Messages);
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(decrypt.OutputPath, "secret")).Length);
+    }
+
+    [Fact]
+    public void Encrypt_FolderPerFile_CannotBeSplit()
+    {
+        using var temp = new TempDirectory();
+        var viewModel = CreateEncryptViewModel(temp.Path, new RecordingErrorDialog(), out _);
+        viewModel.SelectSourceFolder(temp.Path);
+        viewModel.SplitVault = true;
+        Assert.True(viewModel.CanSplitVault);
+        Assert.Equal(2_000_000_000, viewModel.SelectedVolumeSize.Bytes);
+        Assert.All(viewModel.VolumeSizeOptions, option => Assert.True(
+            option.Bytes >= VaultVolumes.MinimumVolumeSize(16 * 1_048_576)));
+        Assert.Contains(".001", viewModel.EstimatedOutputName);
+
+        viewModel.IsFolderModePerFile = true;
+        Assert.False(viewModel.CanSplitVault);
+        Assert.DoesNotContain(".001", viewModel.EstimatedOutputName);
+    }
+
+    /// <summary>A view model that encrypts below <paramref name="root"/>, not into the user's folder.</summary>
+    private static EncryptViewModel CreateEncryptViewModel(
+        string root, IErrorDialogService errors, out string output)
+    {
+        var viewModel = new EncryptViewModel(
+            new StubFilePicker(), errors, new SettingsService(),
+            NullLogger<FileEncryptor>.Instance);
+        output = Path.Combine(root, "encrypted");
+        typeof(EncryptViewModel)
+            .GetField("_settings", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(viewModel, new AppSettings
+            {
+                DefaultOutputPath = output, MaxThreads = 2, DefaultChunkSizeMb = 1,
+                Argon2MemorySizeKb = FastKdf.MemorySizeKb, Argon2Iterations = 1, Argon2Parallelism = 1
+            });
+        return viewModel;
     }
 
     private static string Text(string key) => LocalizationService.Instance.Get(key);

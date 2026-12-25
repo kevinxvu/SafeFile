@@ -7,13 +7,17 @@
              x:DataType="vm:LogViewModel"
              Foreground="{DynamicResource PrimaryTextBrush}">
   <Grid Margin="24,16,24,24" RowDefinitions="Auto,12,*">
-    <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="14">
+    <Border Classes="card" Padding="14">
       <Grid ColumnDefinitions="*,170,Auto" ColumnSpacing="10"
-            RowDefinitions="36,36" RowSpacing="10">
+            RowDefinitions="40,36" RowSpacing="10">
         <TextBox Text="{Binding SearchText}"
                  VerticalAlignment="Stretch" VerticalContentAlignment="Center"
                  AutomationProperties.Name="{loc:Tr SearchLogs}"
-                 PlaceholderText="{loc:Tr SearchLogs}"/>
+                 PlaceholderText="{loc:Tr SearchLogs}">
+          <TextBox.InnerLeftContent>
+            <PathIcon Classes="input-icon" Data="{StaticResource SearchIcon}"/>
+          </TextBox.InnerLeftContent>
+        </TextBox>
         <ComboBox Grid.Column="1" ItemsSource="{Binding LevelOptions}"
                   SelectedItem="{Binding SelectedLevel}"
                   HorizontalAlignment="Stretch" VerticalAlignment="Stretch"

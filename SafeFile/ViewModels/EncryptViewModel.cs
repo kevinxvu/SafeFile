@@ -78,10 +78,9 @@ public sealed partial class EncryptViewModel : ViewModelBase
             _sourcePaths = [value];
         if (string.IsNullOrWhiteSpace(value))
             _sourcePaths = [];
-        OnPropertyChanged(nameof(IsMultipleFileSource));
         OnPropertyChanged(nameof(SourceFilesTooltip));
         OnPropertyChanged(nameof(SourcePathsTooltip));
-        NotifyReadiness();
+        NotifyOutputShape();
         _sourceInfoCts?.Cancel();
         _sourceInfoCts?.Dispose();
         _sourceInfoCts = new CancellationTokenSource();
@@ -171,6 +170,9 @@ public sealed partial class EncryptViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PasswordStrength))]
     [NotifyPropertyChangedFor(nameof(PasswordStrengthLabel))]
+    [NotifyPropertyChangedFor(nameof(IsPasswordWeak))]
+    [NotifyPropertyChangedFor(nameof(IsPasswordMedium))]
+    [NotifyPropertyChangedFor(nameof(IsPasswordStrong))]
     [NotifyPropertyChangedFor(nameof(PasswordChar))]
     private string _password = "";
 
@@ -208,6 +210,10 @@ public sealed partial class EncryptViewModel : ViewModelBase
         }
     }
 
+    public bool IsPasswordWeak => PasswordStrength is > 0 and < 30;
+    public bool IsPasswordMedium => PasswordStrength is >= 30 and < 60;
+    public bool IsPasswordStrong => PasswordStrength >= 60;
+
     public string PasswordStrengthLabel =>
         PasswordStrength switch
         {
@@ -221,6 +227,8 @@ public sealed partial class EncryptViewModel : ViewModelBase
     // ── Encryption options ────────────────────────────────────────
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstimatedOutputName))]
+    [NotifyPropertyChangedFor(nameof(IsBundleNameEditable))]
+    [NotifyPropertyChangedFor(nameof(HasBundleFolderHint))]
     private bool _encryptFileNames;
 
     [ObservableProperty]
@@ -267,11 +275,94 @@ public sealed partial class EncryptViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFolderModePerFile))]
+    [NotifyPropertyChangedFor(nameof(CanSplitVault))]
     [NotifyPropertyChangedFor(nameof(EstimatedOutputName))]
     private bool _isFolderModeZip = true;
 
     [ObservableProperty]
     private bool _overwriteExisting;
+
+    // ── Several files in one vault ────────────────────────────────
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOneVaultPerFile))]
+    private bool _bundleFiles;
+
+    [ObservableProperty] private string _bundleName = "";
+
+    public bool IsOneVaultPerFile
+    {
+        get => !BundleFiles;
+        set => BundleFiles = !value;
+    }
+
+    /// <summary>The selected files go into one vault, instead of one vault each.</summary>
+    public bool IsBundle => IsMultipleFileSource && BundleFiles;
+
+    /// <summary>With encrypted names, the chosen method names the vault, not the user.</summary>
+    public bool IsBundleNameEditable => IsBundle && !EncryptFileNames;
+    public bool HasBundleFolderHint => IsBundle && EncryptFileNames;
+    public string BundleFolderHint => F("BundleFolderHint", EffectiveBundleName);
+
+    /// <summary>
+    /// The name stored in the vault, which becomes the decrypted folder. A hidden
+    /// name that is not valid must not block encryption, so the default replaces it.
+    /// </summary>
+    private string EffectiveBundleName =>
+        EncryptFileNames && !IsValidBundleName(BundleName.Trim()) && _sourcePaths.Count > 0
+            ? DefaultBundleName(_sourcePaths[0])
+            : BundleName.Trim();
+
+    private static bool IsValidBundleName(string name) =>
+        name is not ("" or "." or "..") &&
+        name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+
+    partial void OnEncryptFileNamesChanged(bool value) => NotifyOutputShape();
+
+    partial void OnBundleFilesChanged(bool value) => NotifyOutputShape();
+    partial void OnBundleNameChanged(string value) => NotifyOutputShape();
+
+    // ── Vault in parts ────────────────────────────────────────────
+    public sealed record VolumeSizeOption(string Label, long Bytes)
+    {
+        public override string ToString() => Label;
+    }
+
+    // Decimal units: the parts then also fit where 1 GB means 1,000,000,000 bytes.
+    public IReadOnlyList<VolumeSizeOption> VolumeSizeOptions { get; } =
+    [
+        new("25 MB", 25_000_000),
+        new("100 MB", 100_000_000),
+        new("700 MB (CD)", 700_000_000),
+        new("1 GB", 1_000_000_000),
+        new("2 GB", 2_000_000_000),
+        new("4 GB (FAT32)", 4_000_000_000)
+    ];
+
+    private VolumeSizeOption DefaultVolumeSize =>
+        VolumeSizeOptions.Single(option => option.Bytes == 2_000_000_000);
+
+    [ObservableProperty] private bool _splitVault;
+    [ObservableProperty] private VolumeSizeOption _selectedVolumeSize;
+
+    /// <summary>One vault per file of a folder cannot be written in parts.</summary>
+    public bool CanSplitVault => IsFileSource || IsFolderModeZip;
+
+    private long? EffectiveVolumeSizeBytes =>
+        SplitVault && CanSplitVault ? SelectedVolumeSize.Bytes : null;
+
+    partial void OnSplitVaultChanged(bool value) => NotifyOutputShape();
+
+    private void NotifyOutputShape()
+    {
+        OnPropertyChanged(nameof(IsBundleNameEditable));
+        OnPropertyChanged(nameof(HasBundleFolderHint));
+        OnPropertyChanged(nameof(BundleFolderHint));
+        OnPropertyChanged(nameof(IsMultipleFileSource));
+        OnPropertyChanged(nameof(IsBundle));
+        OnPropertyChanged(nameof(CanSplitVault));
+        OnPropertyChanged(nameof(EstimatedOutputName));
+        NotifyReadiness();
+    }
 
     public bool IsFolderModePerFile
     {
@@ -286,11 +377,13 @@ public sealed partial class EncryptViewModel : ViewModelBase
         {
             if (string.IsNullOrEmpty(SourcePath)) return "";
 
-            if (IsMultipleFileSource)
+            if (IsMultipleFileSource && !IsBundle)
                 return F("MultipleFilesOutput", _sourcePaths.Count);
 
-            var sourceName = Path.GetFileName(
-                SourcePath.TrimEnd(Path.DirectorySeparatorChar));
+            var sourceName = IsBundle
+                ? BundleName.Trim()
+                : Path.GetFileName(
+                    SourcePath.TrimEnd(Path.DirectorySeparatorChar));
 
             if (IsFolderSource && !IsFolderModeZip)
             {
@@ -300,7 +393,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
                     : folderName;
             }
 
-            return EncryptFileNames
+            var vaultName = EncryptFileNames
                 ? SelectedOutputFileNameMode switch
                 {
                     OutputFileNameMode.Sha256 => L("Sha256FileNamePlaceholder"),
@@ -310,6 +403,9 @@ public sealed partial class EncryptViewModel : ViewModelBase
                         : L("EncryptedFolderNamePlaceholder")
                 }
                 : sourceName + ".safe";
+            return EffectiveVolumeSizeBytes is null
+                ? vaultName
+                : vaultName + ".001, .002, …";
         }
     }
 
@@ -381,6 +477,13 @@ public sealed partial class EncryptViewModel : ViewModelBase
         {
             if (string.IsNullOrWhiteSpace(SourcePath))
                 return L("SourceRequired");
+            if (IsBundle)
+            {
+                if (!IsValidBundleName(EffectiveBundleName))
+                    return L("BundleNameInvalid");
+                if (DuplicateFileName is { } duplicate)
+                    return F("BundleDuplicateName", duplicate);
+            }
             if (string.IsNullOrEmpty(Password))
                 return L("PasswordRequired");
             // Core counts the UTF-8 bytes of the password.
@@ -391,6 +494,14 @@ public sealed partial class EncryptViewModel : ViewModelBase
             return "";
         }
     }
+
+    /// <summary>
+    /// A name shared by two selected files, which cannot sit in one vault. Core
+    /// compares the names without case.
+    /// </summary>
+    private string? DuplicateFileName => _sourcePaths
+        .GroupBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
+        .FirstOrDefault(group => group.Count() > 1)?.Key;
 
     private void NotifyReadiness()
     {
@@ -431,6 +542,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
             Logger);
         _settings = _settingsService.Load();
         _encryptFileNames = false;
+        _selectedVolumeSize = DefaultVolumeSize;
 
         BrowseSourceCommand = new AsyncRelayCommand(BrowseFileAsync);
         BrowseSourceFolderCommand = new AsyncRelayCommand(BrowseFolderAsync);
@@ -488,11 +600,18 @@ public sealed partial class EncryptViewModel : ViewModelBase
         ClearExcludedFolders();
         IsFileSource = true;
         _sourcePaths = files;
-        SourcePath = files[0];
-        OnPropertyChanged(nameof(IsMultipleFileSource));
-        OnPropertyChanged(nameof(EstimatedOutputName));
-        OnPropertyChanged(nameof(SourceFilesTooltip));
-        OnPropertyChanged(nameof(SourcePathsTooltip));
+        BundleName = DefaultBundleName(files[0]);
+        if (SourcePath == files[0])
+            OnSourcePathChanged(files[0]); // The other files may still differ.
+        else
+            SourcePath = files[0];
+    }
+
+    /// <summary>The name of the folder that holds the files, when it has one.</summary>
+    private static string DefaultBundleName(string file)
+    {
+        var folder = Path.GetFileName(Path.GetDirectoryName(file));
+        return string.IsNullOrWhiteSpace(folder) ? "SafeFile" : folder;
     }
 
     public void SelectSourceFolder(string path)
@@ -583,23 +702,29 @@ public sealed partial class EncryptViewModel : ViewModelBase
             return;
         }
 
+        var isBundle = IsBundle;
+        var isBatch = IsMultipleFileSource && !isBundle;
+        var bundleName = EffectiveBundleName;
+        var volumeSizeBytes = EffectiveVolumeSizeBytes;
         HasError = false;
         StatusMessage = "";
         Logger.Information(
             "Encryption started for {SourceCount} source(s) using {SourceType} mode {FolderMode}",
             IsFileSource ? _sourcePaths.Count : 1,
             IsFileSource ? "File" : "Folder",
-            IsFileSource ? "File" : IsFolderModeZip ? "Zip" : "PerFile");
+            isBundle ? "Bundle" : IsFileSource ? "File" : IsFolderModeZip ? "Zip" : "PerFile");
         IsEncrypting = true;
         IsStatusBarVisible = true;
 
         var cts = new CancellationTokenSource();
         _activeCts = cts;
         StatusAction = L("Encrypting");
-        StatusCurrentFile = IsMultipleFileSource
+        StatusCurrentFile = isBatch
             ? F("FilesSelected", _sourcePaths.Count)
-            : Path.GetFileName(SourcePath.TrimEnd(Path.DirectorySeparatorChar));
-        StatusCurrentFilePath = IsMultipleFileSource
+            : isBundle
+                ? bundleName + ".safe"
+                : Path.GetFileName(SourcePath.TrimEnd(Path.DirectorySeparatorChar));
+        StatusCurrentFilePath = isBatch || isBundle
             ? FormatNumberedLines(_sourcePaths)
             : SourcePath;
         StatusProgress = 0;
@@ -637,7 +762,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
             if (perFileTotal > 0)
                 return;
 
-            var overallProgress = IsMultipleFileSource && sourceSize is > 0
+            var overallProgress = isBatch && sourceSize is > 0
                 ? Math.Clamp((completedBatchBytes + currentBatchFileBytes * p) /
                     (double)sourceSize.Value, 0, 1)
                 : p;
@@ -649,7 +774,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
                     bytesProcessed,
                     sourceSize.Value,
                     bytesProcessed);
-                StatusBytes = IsMultipleFileSource
+                StatusBytes = isBatch
                     ? F(
                         "BatchSummary",
                         succeededFileCount,
@@ -661,7 +786,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
                 StatusSpeed = estimate.BytesPerSecond is > 0
                     ? FormatSpeed(estimate.BytesPerSecond.Value)
                     : "";
-                StatusEta = !IsFileSource && IsFolderModeZip &&
+                StatusEta = (isBundle || !IsFileSource && IsFolderModeZip) &&
                             overallProgress >= 0.99 && overallProgress < 1
                     ? L("FinalizingEncryption")
                     : estimate.RemainingSeconds is { } remaining
@@ -749,7 +874,10 @@ public sealed partial class EncryptViewModel : ViewModelBase
                 progress: progress,
                 settings: _settings,
                 perFileProgress: perFileProgress,
-                logger: _fileEncryptorLogger);
+                logger: _fileEncryptorLogger)
+            {
+                VolumeSizeBytes = volumeSizeBytes
+            };
 
             var chunkSizeBytes = _settings.GetChunkSizeBytes();
             var kdfParams = _settings.GetKdfParameters();
@@ -757,7 +885,17 @@ public sealed partial class EncryptViewModel : ViewModelBase
             Directory.CreateDirectory(outputDirectory);
 
             string actualOutputPath;
-            if (IsFileSource)
+            if (isBundle)
+            {
+                actualOutputPath = await encryptor.EncryptBundleZipAsync(
+                    _sourcePaths, bundleName,
+                    Path.Combine(outputDirectory, bundleName + ".safe"),
+                    passwordBytes, chunkSizeBytes, kdfParams,
+                    outputFileNameMode: EffectiveOutputFileNameMode,
+                    cancellationToken: cts.Token,
+                    overwriteExisting: OverwriteExisting);
+            }
+            else if (IsFileSource)
             {
                 var failures = new List<string>();
                 actualOutputPath = outputDirectory;
@@ -780,7 +918,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
                         Logger.Information("Encrypted batch source {SourcePath} to {OutputPath}", sourceFile, actualOutputPath);
                     }
                     catch (OperationCanceledException) { throw; }
-                    catch (Exception ex) when (IsMultipleFileSource)
+                    catch (Exception ex) when (isBatch)
                     {
                         failedFileCount++;
                         failures.Add($"{Path.GetFileName(sourceFile)}: {ex.Message}");
@@ -828,14 +966,14 @@ public sealed partial class EncryptViewModel : ViewModelBase
 
             StatusProgress = 1.0;
             StatusAction = L("EncryptionCompleted");
-            StatusCurrentFile = IsMultipleFileSource
+            StatusCurrentFile = isBatch
                 ? F("FilesEncrypted", _sourcePaths.Count)
                 : Path.GetFileName(actualOutputPath);
-            StatusCurrentFilePath = IsMultipleFileSource
+            StatusCurrentFilePath = isBatch
                 ? outputDirectory
                 : actualOutputPath;
             StatusEta = "";
-            if (IsMultipleFileSource || perFileTotal > 0)
+            if (isBatch || perFileTotal > 0)
             {
                 StatusBytes = F(
                     "SuccessFailureSummary",
@@ -843,9 +981,13 @@ public sealed partial class EncryptViewModel : ViewModelBase
                     failedFileCount);
                 StatusSpeed = "";
             }
-            StatusMessage = IsMultipleFileSource
+            StatusMessage = isBatch
                 ? F("MultipleEncryptionSucceeded", _sourcePaths.Count)
-                : F("EncryptionSucceeded", Path.GetFileName(actualOutputPath));
+                : volumeSizeBytes is null
+                    ? F("EncryptionSucceeded", Path.GetFileName(actualOutputPath))
+                    : F("EncryptionSucceededInParts",
+                        Path.GetFileName(actualOutputPath),
+                        VaultVolumes.FindParts(actualOutputPath).Count);
             HasError = false;
             Logger.Information(
                 "Encryption completed successfully: {OutputPath}",
@@ -877,7 +1019,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
                 ? L("EncryptionCompletedWithErrors")
                 : L("EncryptionFailed");
             StatusEta = "";
-            if (IsMultipleFileSource || perFileTotal > 0)
+            if (isBatch || perFileTotal > 0)
             {
                 StatusBytes = F(
                     "SuccessFailureSummary",
@@ -951,6 +1093,10 @@ public sealed partial class EncryptViewModel : ViewModelBase
         SelectedOutputFileNameMode = OutputFileNameMode.Md5;
         OverwriteExisting = false;
         IsFolderModeZip = true;
+        BundleFiles = false;
+        BundleName = "";
+        SplitVault = false;
+        SelectedVolumeSize = DefaultVolumeSize;
     }
 
     private void OpenOutputFolder()

@@ -35,13 +35,24 @@ public sealed partial class DecryptQueueItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsActive))]
     [NotifyPropertyChangedFor(nameof(IsSuccess))]
     [NotifyPropertyChangedFor(nameof(IsError))]
+    [NotifyPropertyChangedFor(nameof(IsNameLocked))]
     private QueueItemState _state;
     [ObservableProperty] private string _errorMessage = "";
-    [ObservableProperty] private double _progress;
-    [ObservableProperty] private bool _hasVerifiedMetadata;
-    [ObservableProperty] private bool _isProcessing;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProgress))]
+    private double _progress;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNameLocked))]
+    private bool _hasVerifiedMetadata;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProgress))]
+    private bool _isProcessing;
     [ObservableProperty] private bool _isLocked;
 
+    /// <summary>True once decryption of this vault has started.</summary>
+    public bool HasProgress => IsProcessing || Progress > 0;
+    /// <summary>True while the original file name is unknown because no password opened it yet.</summary>
+    public bool IsNameLocked => IsValid && !HasVerifiedMetadata && !IsError;
     public string ProgressText => $"{Progress:P0}";
     public bool IsActive => State == QueueItemState.Active;
     public bool IsSuccess => State == QueueItemState.Success;
