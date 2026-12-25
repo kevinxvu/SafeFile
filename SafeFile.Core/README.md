@@ -62,6 +62,7 @@ SafeFile.Core/
 └── Services/
     ├── SettingsService.cs
     ├── TextCryptoService.cs
+    ├── FileHasher.cs
     ├── PasswordGenerator.cs
     ├── FolderNameProtectionService.cs   # Folder-name protection (app + CLI)
     ├── ExcludedFolderPathValidator.cs   # Excluded-folder validation
@@ -297,7 +298,8 @@ default, also deletes the partial file of a failed or cancelled file decryption.
 
 A vault in parts (`x.safe.001`, `x.safe.002`, ...) is decrypted by passing its
 first part as `sourcePath`. `VaultVolumes.Inspect` gives the parts, their total
-size, and the first missing part without a password; decrypting a set that ends
+size, and the first missing part (also `.001` itself) without a password.
+`VaultVolumes.FindMissingFirstParts` finds vaults in a folder that have only later parts; decrypting a set that ends
 early throws `MissingVolumeException`.
 
 Progress is monotonic across both ZIP-decryption stages. Decrypting the vault
@@ -467,17 +469,18 @@ checking the decoded `SFTX` magic and version. The desktop Tools form uses this
 to distinguish encrypted text from standalone AES-encrypted filenames without
 asking the user to choose an input type.
 
-### 4.10 Text hashing
+### 4.10 Text and file hashing
 
 ```csharp
 var hex = TextCryptoService.ComputeHashHex(content, TextHashAlgorithm.Sha512);
 var base64 = TextCryptoService.ComputeHashBase64(content, TextHashAlgorithm.Sha512);
+byte[] file = await FileHasher.ComputeAsync(path, TextHashAlgorithm.Sha512, progress, cancellationToken);
 ```
 
 `TextHashAlgorithm` offers `Md5`, `Sha1`, `Sha256`, `Sha384`, and `Sha512`.
 `ComputeSha256Hex` and `ComputeSha256Base64` are shortcuts for SHA-256.
-All methods hash strict UTF-8 bytes and enforce the same 1,000,000-character
-limit. A hash is one-way and is not an encryption or password-based operation.
+The text methods hash strict UTF-8 bytes and enforce the same 1,000,000-character
+limit. `FileHasher` streams a file of any size and reports progress from 0 to 1. A hash is one-way and is not an encryption or password-based operation.
 MD5 and SHA-1 are only for comparing with existing hashes, not for security.
 
 ### 4.11 Generate a password

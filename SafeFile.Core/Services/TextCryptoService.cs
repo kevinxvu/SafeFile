@@ -5,7 +5,7 @@ using SafeFile.Core.Crypto;
 
 namespace SafeFile.Core.Services;
 
-/// <summary>Hashes for comparing text. MD5 and SHA-1 are not secure against forgery.</summary>
+/// <summary>Hashes for comparing text or files. MD5 and SHA-1 are not secure against forgery.</summary>
 public enum TextHashAlgorithm { Md5, Sha1, Sha256, Sha384, Sha512 }
 
 public sealed class TextCryptoService

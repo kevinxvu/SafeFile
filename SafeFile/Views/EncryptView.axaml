@@ -90,6 +90,15 @@
                         Command="{Binding BrowseSourceFolderCommand}" ToolTip.Tip="Ctrl+Shift+O">
                   <TextBlock Text="{loc:Tr SelectFolder}"/>
                 </Button>
+                <Button Theme="{StaticResource OutlinedButtonTheme}" Content="{loc:Tr AddSources}"
+                        ToolTip.Tip="{loc:Tr AddSourcesHint}">
+                  <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="{loc:Tr AddFiles}" Command="{Binding AddFilesCommand}"/>
+                      <MenuItem Header="{loc:Tr AddFolders}" Command="{Binding AddFoldersCommand}"/>
+                    </MenuFlyout>
+                  </Button.Flyout>
+                </Button>
               </StackPanel>
             </Grid>
             </Panel>
@@ -98,7 +107,7 @@
       </Border>
 
       <Border Classes="card" Padding="16"
-              IsVisible="{Binding IsFolderSource}" IsEnabled="{Binding !IsEncrypting}">
+              IsVisible="{Binding HasFolderSources}" IsEnabled="{Binding !IsEncrypting}">
         <StackPanel Spacing="10">
           <Grid ColumnDefinitions="*,Auto,Auto">
             <StackPanel Spacing="2">
@@ -238,7 +247,9 @@
             </WrapPanel>
             <StackPanel Spacing="8" IsVisible="{Binding IsMultipleFileSource}">
               <TextBlock Classes="group-title" Text="{loc:Tr MultipleFilesProcessing}" Margin="0,8,0,0"/>
-              <WrapPanel ItemSpacing="16">
+              <TextBlock Text="{loc:Tr MixedBundleHint}" TextWrapping="Wrap"
+                         IsVisible="{Binding IsMixedSource}"/>
+              <WrapPanel ItemSpacing="16" IsVisible="{Binding CanChooseVaultPerFile}">
                 <RadioButton Content="{loc:Tr OneVaultPerFile}" IsChecked="{Binding IsOneVaultPerFile}" GroupName="MultipleFilesMode"/>
                 <RadioButton Content="{loc:Tr BundleFiles}" IsChecked="{Binding BundleFiles}" GroupName="MultipleFilesMode"
                              ToolTip.Tip="{loc:Tr BundleFilesHint}"/>

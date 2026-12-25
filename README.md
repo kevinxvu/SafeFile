@@ -43,12 +43,13 @@ files and passwords are never sent to a remote service.
 
 ### Encrypt
 
-Select one or more files, or a folder, enter a password, and choose a mode:
+Select files, folders, or both, enter a password, and choose a mode:
 
 | Source | Mode | Result |
 |---|---|---|
 | One or more files | File | One `.safe` vault per file |
 | Two or more files | One vault for all | One named vault that decrypts to a folder with the files |
+| Folders, or files and folders | One vault for all | One named vault that decrypts to a folder with the items |
 | Folder | ZIP | One vault containing the folder |
 | Folder | PerFile | One vault per regular file, preserving structure |
 
@@ -62,7 +63,8 @@ all of them are needed to decrypt. It is not available for PerFile.
 ### Decrypt
 
 Add one vault, multiple vaults, or a folder to scan recursively. For a vault in
-parts, add its `.safe.001` file; the other parts are read from the same folder. The queue shows
+parts, add its `.safe.001` file; the other parts are read from the same folder. A missing part is
+named in the queue. The queue shows
 each vault's name, authenticated original name, size, progress, and result.
 Large-folder scanning runs away from the UI thread so the window stays
 responsive.
@@ -77,14 +79,15 @@ If decryption fails or is cancelled, the partial output is kept unless
 The **Folder Names** page renames descendant directories without changing file
 names or file contents. Do not delete, edit, rename, or move `.safefile-names`
 while names are protected; this manifest is required to restore them.
+**View names** lists the original and protected names without renaming anything.
 
 ![SafeFile folder-name protection screen](docs/images/folder-screen.png)
 
 ### Tools
 
 The **Tools** page includes authenticated text encryption/decryption (up to
-1,000,000 characters), text hashing (MD5, SHA-1, SHA-256, SHA-384, SHA-512), and
-a secure password generator.
+1,000,000 characters), hashing of text or a file (MD5, SHA-1, SHA-256, SHA-384,
+SHA-512) with a check against a published hash, and a secure password generator.
 
 ![SafeFile text encryption tool](docs/images/tools-screen.png)
 

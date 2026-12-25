@@ -32,6 +32,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
     private CancellationTokenSource? _activeCts;
     private CancellationTokenSource? _sourceInfoCts;
     private IReadOnlyList<string> _sourcePaths = [];
+    private IReadOnlyList<string> _folderSources = [];
 
     public ObservableCollection<ExcludedFolderItem> ExcludedFolders { get; } = [];
     public bool HasExcludedFolders => ExcludedFolders.Count > 0;
@@ -53,6 +54,14 @@ public sealed partial class EncryptViewModel : ViewModelBase
     [ObservableProperty] private string _sourceFileCountText = "";
 
     public bool IsFolderSource => !IsFileSource;
+    /// <summary>A folder is selected, alone or among other items.</summary>
+    public bool HasFolderSources => _folderSources.Count > 0;
+
+    /// <summary>Several items with a folder among them: they can only share one vault.</summary>
+    public bool IsMixedSource => IsMultipleFileSource && HasFolderSources;
+    public bool CanChooseVaultPerFile => IsMultipleFileSource && !HasFolderSources;
+
+    /// <summary>Several files or folders are selected.</summary>
     public bool IsMultipleFileSource => IsFileSource && _sourcePaths.Count > 1;
     public string SourceFilesTooltip => IsMultipleFileSource
         ? FormatNumberedLines(
@@ -68,6 +77,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(IsFolderSource));
         _sourcePaths = [];
+        _folderSources = [];
         SourcePath = "";
     }
 
@@ -77,7 +87,10 @@ public sealed partial class EncryptViewModel : ViewModelBase
             (_sourcePaths.Count == 0 || !_sourcePaths.Contains(value, PathComparer)))
             _sourcePaths = [value];
         if (string.IsNullOrWhiteSpace(value))
+        {
             _sourcePaths = [];
+            _folderSources = [];
+        }
         OnPropertyChanged(nameof(SourceFilesTooltip));
         OnPropertyChanged(nameof(SourcePathsTooltip));
         NotifyOutputShape();
@@ -102,7 +115,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
         }
 
         var selectedPaths = IsFileSource
-            ? _sourcePaths.Where(File.Exists).ToArray()
+            ? _sourcePaths.Where(item => File.Exists(item) || Directory.Exists(item)).ToArray()
             : [path];
         var normalizedPath = path.TrimEnd(
             Path.DirectorySeparatorChar,
@@ -117,9 +130,9 @@ public sealed partial class EncryptViewModel : ViewModelBase
 
         HasSourceInfo = true;
         SourceDisplayName = selectedPaths.Length > 1
-            ? F("FilesSelected", selectedPaths.Length)
+            ? F(IsMixedSource ? "ItemsSelected" : "FilesSelected", selectedPaths.Length)
             : Path.GetFileName(normalizedPath);
-        SourceTypeText = L(selectedPaths.Length > 1 ? "Files" : isFile ? "File" : "Folder");
+        SourceTypeText = L(IsMixedSource ? "SeveralItems" : selectedPaths.Length > 1 ? "Files" : isFile ? "File" : "Folder");
         SourceSizeText = L("CalculatingSourceInfo");
         SourceFileCountText = L("CalculatingSourceInfo");
         var excludedPaths = ExcludedFolders.Select(item => item.FullPath).ToArray();
@@ -129,15 +142,9 @@ public sealed partial class EncryptViewModel : ViewModelBase
             var result = await Task.Run(() =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (isFile)
-                    return (
-                        Size: selectedPaths.Sum(file => new FileInfo(file).Length),
-                        FileCount: selectedPaths.Length);
-
                 long size = 0;
                 var fileCount = 0;
-                foreach (var file in EnumerateRegularFiles(
-                             new DirectoryInfo(path), excludedPaths))
+                foreach (var file in EnumerateSourceFiles(selectedPaths, excludedPaths))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     size += file.Length;
@@ -296,7 +303,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
     }
 
     /// <summary>The selected files go into one vault, instead of one vault each.</summary>
-    public bool IsBundle => IsMultipleFileSource && BundleFiles;
+    public bool IsBundle => IsMultipleFileSource && (BundleFiles || HasFolderSources);
 
     /// <summary>With encrypted names, the chosen method names the vault, not the user.</summary>
     public bool IsBundleNameEditable => IsBundle && !EncryptFileNames;
@@ -358,6 +365,9 @@ public sealed partial class EncryptViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasBundleFolderHint));
         OnPropertyChanged(nameof(BundleFolderHint));
         OnPropertyChanged(nameof(IsMultipleFileSource));
+        OnPropertyChanged(nameof(HasFolderSources));
+        OnPropertyChanged(nameof(IsMixedSource));
+        OnPropertyChanged(nameof(CanChooseVaultPerFile));
         OnPropertyChanged(nameof(IsBundle));
         OnPropertyChanged(nameof(CanSplitVault));
         OnPropertyChanged(nameof(EstimatedOutputName));
@@ -517,6 +527,8 @@ public sealed partial class EncryptViewModel : ViewModelBase
     // ── Commands ──────────────────────────────────────────────────
     public IAsyncRelayCommand BrowseSourceCommand { get; }
     public IAsyncRelayCommand BrowseSourceFolderCommand { get; }
+    public IAsyncRelayCommand AddFilesCommand { get; }
+    public IAsyncRelayCommand AddFoldersCommand { get; }
     public IAsyncRelayCommand BrowseExcludedFoldersCommand { get; }
     public IRelayCommand ClearExcludedFoldersCommand { get; }
     public IAsyncRelayCommand EncryptCommand { get; }
@@ -546,6 +558,10 @@ public sealed partial class EncryptViewModel : ViewModelBase
 
         BrowseSourceCommand = new AsyncRelayCommand(BrowseFileAsync);
         BrowseSourceFolderCommand = new AsyncRelayCommand(BrowseFolderAsync);
+        AddFilesCommand = new AsyncRelayCommand(async () =>
+            AddSources(await _filePicker.PickFilesAsync(L("SelectSourceFiles"))));
+        AddFoldersCommand = new AsyncRelayCommand(async () =>
+            AddSources(await _filePicker.PickFoldersAsync(L("SelectSourceFolder"))));
         BrowseExcludedFoldersCommand = new AsyncRelayCommand(BrowseExcludedFoldersAsync);
         ClearExcludedFoldersCommand = new RelayCommand(ClearExcludedFolders);
         EncryptCommand = new AsyncRelayCommand(EncryptAsync);
@@ -588,26 +604,60 @@ public sealed partial class EncryptViewModel : ViewModelBase
         var paths = await _filePicker.PickFilesAsync(L("SelectSourceFiles"));
 
         if (paths.Count > 0)
-            SelectSourceFiles(paths);
+            SelectSources(paths);
     }
 
-    public void SelectSourceFiles(IEnumerable<string> paths)
+    /// <summary>Replaces the selection with these files and folders.</summary>
+    public void SelectSources(IEnumerable<string> paths)
     {
-        var files = paths.Where(File.Exists).Distinct(PathComparer).ToArray();
-        if (files.Length == 0)
+        var items = ExistingItems(paths);
+        if (items.Length == 0)
             return;
+        if (items.Length == 1 && Directory.Exists(items[0]))
+        {
+            SelectSourceFolder(items[0]);
+            return;
+        }
 
         ClearExcludedFolders();
-        IsFileSource = true;
-        _sourcePaths = files;
-        BundleName = DefaultBundleName(files[0]);
-        if (SourcePath == files[0])
-            OnSourcePathChanged(files[0]); // The other files may still differ.
-        else
-            SourcePath = files[0];
+        BundleName = "";
+        SetSourceItems(items);
     }
 
-    /// <summary>The name of the folder that holds the files, when it has one.</summary>
+    /// <summary>Adds files and folders to the selection; excluded folders and the vault name stay.</summary>
+    public void AddSources(IEnumerable<string> paths)
+    {
+        if (_sourcePaths.Count == 0)
+        {
+            SelectSources(paths);
+            return;
+        }
+
+        var items = ExistingItems(_sourcePaths.Concat(paths));
+        if (items.Length > _sourcePaths.Count)
+            SetSourceItems(items);
+    }
+
+    private static string[] ExistingItems(IEnumerable<string> paths) => paths
+        .Where(path => File.Exists(path) || Directory.Exists(path))
+        .Select(Path.TrimEndingDirectorySeparator)
+        .Distinct(PathComparer)
+        .ToArray();
+
+    private void SetSourceItems(string[] items)
+    {
+        IsFileSource = true;
+        _sourcePaths = items;
+        _folderSources = items.Where(Directory.Exists).ToArray();
+        if (string.IsNullOrWhiteSpace(BundleName))
+            BundleName = DefaultBundleName(items[0]);
+        if (SourcePath == items[0])
+            OnSourcePathChanged(items[0]); // The other items may still differ.
+        else
+            SourcePath = items[0];
+    }
+
+    /// <summary>The name of the folder that holds the item, when it has one.</summary>
     private static string DefaultBundleName(string file)
     {
         var folder = Path.GetFileName(Path.GetDirectoryName(file));
@@ -621,8 +671,11 @@ public sealed partial class EncryptViewModel : ViewModelBase
 
         ClearExcludedFolders();
         IsFileSource = false;
+        BundleName = "";
         _sourcePaths = [path];
+        _folderSources = [path];
         SourcePath = path;
+        OnPropertyChanged(nameof(HasFolderSources));
         OnPropertyChanged(nameof(SourceFilesTooltip));
         OnPropertyChanged(nameof(SourcePathsTooltip));
     }
@@ -639,7 +692,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
 
     private async Task BrowseExcludedFoldersAsync()
     {
-        if (!IsFolderSource || !Directory.Exists(SourcePath))
+        if (!HasFolderSources)
             return;
         var paths = await _filePicker.PickFoldersAsync(L("SelectExcludedFolders"));
         if (paths.Count == 0)
@@ -647,7 +700,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
         try
         {
             var merged = ExcludedFolderPathValidator.MergeAndValidate(
-                paths, [SourcePath], ExcludedFolders.Select(item => item.FullPath));
+                paths, _folderSources, ExcludedFolders.Select(item => item.FullPath));
             ReplaceExcludedFolders(merged);
         }
         catch (Exception ex)
@@ -893,7 +946,8 @@ public sealed partial class EncryptViewModel : ViewModelBase
                     passwordBytes, chunkSizeBytes, kdfParams,
                     outputFileNameMode: EffectiveOutputFileNameMode,
                     cancellationToken: cts.Token,
-                    overwriteExisting: OverwriteExisting);
+                    overwriteExisting: OverwriteExisting,
+                    excludedFolderPaths: ExcludedFolders.Select(item => item.FullPath).ToArray());
             }
             else if (IsFileSource)
             {
@@ -1124,11 +1178,9 @@ public sealed partial class EncryptViewModel : ViewModelBase
     {
         try
         {
-            if (IsFileSource && File.Exists(SourcePath))
-                return _sourcePaths.Sum(path => new FileInfo(path).Length);
-            if (!IsFileSource && Directory.Exists(SourcePath))
-                return EnumerateRegularFiles(
-                        new DirectoryInfo(SourcePath),
+            if (File.Exists(SourcePath) || Directory.Exists(SourcePath))
+                return EnumerateSourceFiles(
+                        _sourcePaths,
                         ExcludedFolders.Select(item => item.FullPath).ToArray())
                     .Sum(file => file.Length);
         }
@@ -1164,6 +1216,13 @@ public sealed partial class EncryptViewModel : ViewModelBase
         }
     }
 
+    private static IEnumerable<FileInfo> EnumerateSourceFiles(
+        IEnumerable<string> sources,
+        IReadOnlyCollection<string> excludedFolderPaths) =>
+        sources.SelectMany(path => Directory.Exists(path)
+            ? EnumerateRegularFiles(new DirectoryInfo(path), excludedFolderPaths)
+            : [new FileInfo(path)]);
+
     private static IEnumerable<FileInfo> EnumerateRegularFiles(
         DirectoryInfo directory,
         IReadOnlyCollection<string>? excludedFolderPaths = null)
@@ -1189,7 +1248,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
         }
     }
 
-    private static string FormatBytes(long bytes) =>
+    internal static string FormatBytes(long bytes) =>
         bytes switch
         {
             >= 1_073_741_824 => $"{bytes / 1_073_741_824.0:F1} GB",

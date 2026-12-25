@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Avalonia.Platform.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
 using SafeFile.Core.IO;
@@ -49,6 +50,80 @@ public sealed class ToolsViewModelTests
         viewModel.HashInput = "abcd";
         Assert.False(viewModel.HasHashResult);
         Assert.Equal("", viewModel.HashStatus);
+    }
+
+    [Fact]
+    public async Task HashFile_MatchesTheContent_AndComparesWithAKnownHash()
+    {
+        using var temp = new TempDirectory();
+        var path = Path.Combine(temp.Path, "download.bin");
+        var content = RandomNumberGenerator.GetBytes(3 * 1_048_576 + 5);
+        await File.WriteAllBytesAsync(path, content);
+        var expected = Convert.ToHexStringLower(SHA256.HashData(content));
+        var viewModel = CreateViewModel();
+        viewModel.HashFromFile = true;
+        Assert.False(viewModel.CanCalculateHash);
+
+        viewModel.SelectHashFile(path);
+        await viewModel.CalculateHashCommand.ExecuteAsync(null);
+
+        Assert.Equal(expected, viewModel.HashResult);
+        Assert.False(viewModel.IsHashingFile);
+        Assert.False(viewModel.HasHashComparison);
+        foreach (var known in new[]
+                 {
+                     expected.ToUpperInvariant(), $" {expected}  download.bin", "sha256:" + expected,
+                     Convert.ToBase64String(SHA256.HashData(content))
+                 })
+        {
+            viewModel.ExpectedHash = known;
+            Assert.True(viewModel.IsHashMatch, known);
+        }
+        viewModel.ExpectedHash = "0" + expected[1..^1] + "x";
+        Assert.True(viewModel.IsHashMismatch);
+
+        // The format changes in place; another algorithm needs the file again.
+        viewModel.HashUseBase64 = true;
+        Assert.Equal(Convert.ToBase64String(SHA256.HashData(content)), viewModel.HashResult);
+        viewModel.SelectedHashAlgorithm = viewModel.HashAlgorithms[0];
+        Assert.False(viewModel.HasHashResult);
+        Assert.False(viewModel.HasHashComparison);
+    }
+
+    [Theory]
+    [InlineData(TextHashAlgorithm.Md5)]
+    [InlineData(TextHashAlgorithm.Sha1)]
+    [InlineData(TextHashAlgorithm.Sha256)]
+    [InlineData(TextHashAlgorithm.Sha384)]
+    [InlineData(TextHashAlgorithm.Sha512)]
+    public async Task FileHasher_AgreesWithTheTextHash(TextHashAlgorithm algorithm)
+    {
+        using var temp = new TempDirectory();
+        var path = Path.Combine(temp.Path, "a.txt");
+        foreach (var text in new[] { "", "abc" })
+        {
+            await File.WriteAllTextAsync(path, text);
+            Assert.Equal(
+                TextCryptoService.ComputeHashHex(text, algorithm),
+                Convert.ToHexStringLower(await FileHasher.ComputeAsync(path, algorithm)));
+        }
+    }
+
+    [Fact]
+    public async Task FileHasher_StopsWhenCancelled()
+    {
+        using var temp = new TempDirectory();
+        var path = Path.Combine(temp.Path, "a.bin");
+        await File.WriteAllBytesAsync(path, new byte[4 * 1_048_576]);
+        using var cts = new CancellationTokenSource();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => FileHasher.ComputeAsync(
+            path, TextHashAlgorithm.Sha256, new CancelOnReport(cts), cts.Token));
+    }
+
+    private sealed class CancelOnReport(CancellationTokenSource cts) : IProgress<double>
+    {
+        public void Report(double value) => cts.Cancel();
     }
 
     private static ToolsViewModel CreateViewModel() => new(

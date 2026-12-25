@@ -616,6 +616,13 @@ public sealed partial class DecryptViewModel : ViewModelBase
                 yield return file.FullName;
         }
 
+        // Later parts without a .001 still make a row, so the vault is not skipped unseen.
+        foreach (var firstPart in VaultVolumes.FindMissingFirstParts(directory.FullName))
+        {
+            if (!IsExcluded(firstPart, excludedPaths))
+                yield return firstPart;
+        }
+
         foreach (var child in directory.EnumerateDirectories())
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -655,9 +662,12 @@ public sealed partial class DecryptViewModel : ViewModelBase
         {
             if (VaultVolumes.IsFirstPart(sourcePath))
                 parts = VaultVolumes.Inspect(sourcePath);
-            using var stream = File.Open(
-                sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            header = VaultHeader.ReadFrom(stream);
+            if (parts?.MissingPart != sourcePath)
+            {
+                using var stream = File.Open(
+                    sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                header = VaultHeader.ReadFrom(stream);
+            }
             missingPart = parts?.MissingPart;
             if (missingPart is not null)
                 initialStatus = invalidText;

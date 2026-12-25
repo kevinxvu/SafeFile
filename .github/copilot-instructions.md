@@ -174,13 +174,14 @@
 - Enter in a password box runs the main action. Ctrl+1–7 switch pages, Ctrl+O
   picks files, and Ctrl+Shift+O picks a folder. Give every input and icon-only
   button an `AutomationProperties.Name`.
-- The encryption view supports selecting or dropping one or more files, or one
-  folder. Multiple files are encrypted sequentially into independent `.safe`
-  vaults under the configured encrypted-output root; a failed file does not
-  prevent later selected files from being attempted. Do not accept a mixed
-  file-and-folder drop as one selection.
+- The encryption view supports selecting or dropping files, folders, or both,
+  and **Add** extends the selection. Multiple files are encrypted sequentially
+  into independent `.safe` vaults under the configured encrypted-output root; a
+  failed file does not prevent later selected files from being attempted.
 - With two or more files selected, the user may instead put them in one named
-  vault (`EncryptBundleZipAsync`). The files must have different names, compared
+  vault (`EncryptBundleZipAsync`). Several items with a folder among them always
+  share one vault. Adding items keeps the excluded folders, so that nothing
+  excluded gets encrypted. The items must have different names, compared
   without case. The name defaults to that of the first file's folder. With
   encrypted file names the chosen method names the vault: hide the name box and
   show the name of the decrypted folder instead.
@@ -253,7 +254,8 @@
 - A vault in parts is one queue row, added through its `.safe.001` file, with
   the part count and total size of all parts. A missing part makes the row
   invalid and is named in its error. Selecting only a later part asks for the
-  first one.
+  first one. A scanned folder with later parts but no `.001` also gives an
+  invalid row; the CLI fails that vault with `missing_volume`.
 - The decryption view offers overwrite, delete-incomplete (off by default), and
   open-folder options. Overwrite
   applies only to `File` and individual `PerFile` vault outputs; a ZIP
@@ -282,8 +284,11 @@
   filename is `lowercase_hex(SHA256(UTF8(original content))) + ".txt"`.
   Decrypted standalone filenames can only be copied. Hash offers MD5,
   SHA-1, SHA-256 (default), SHA-384, and SHA-512 from .NET only, with HEX and
-  Base64 output. The result can be copied but not saved. Warn that MD5 and SHA-1 are not secure, and
-  clear the result when the text changes.
+  Base64 output, for text or for one file. The result can be copied but not
+  saved, and compared with a pasted hash. Warn that MD5 and SHA-1 are not
+  secure, and clear the result when the input changes. Hash files with
+  `FileHasher` off the UI thread, with progress and Cancel; do not read a file
+  again until the user asks.
 - Password generation uses `RandomNumberGenerator`, defaults to 10 characters,
   and accepts lengths 4–64. At least one group must be selected, and every
   selected uppercase, lowercase, number, or special-character group must occur
@@ -318,6 +323,9 @@
 - Folder Names follows the Encrypt/Decrypt card layout. It always shows Encrypt
   and Decrypt, provides Open folder, uses icons on all action buttons, and locks
   conflicting controls while running. Decrypt requires a verified manifest.
+- **View names** lists the manifest's original and protected names through
+  `ReadManifestAsync`, without renaming anything. Clear the list when the folder
+  or password changes and after each operation.
 - Folder Names encryption skips excluded physical branches without creating new
   mappings and preserves every existing mapping below an excluded branch.
   Disable Folder Names decryption until all exclusions are cleared.

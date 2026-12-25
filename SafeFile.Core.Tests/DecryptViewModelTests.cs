@@ -141,6 +141,32 @@ public sealed class DecryptViewModelTests
     }
 
     [Fact]
+    public async Task VaultInParts_FolderWithoutTheFirstPart_IsAnInvalidRow()
+    {
+        using var temp = new TempDirectory();
+        var (firstPart, _) = await CreateVaultInPartsAsync(temp.Path);
+        File.Delete(firstPart);
+        var errors = new RecordingErrorDialog();
+        var viewModel = CreateViewModel(temp.Path, errors);
+
+        await viewModel.AddDroppedSourcesAsync([temp.Path]);
+
+        Assert.Empty(errors.Messages);
+        var item = Assert.Single(viewModel.Items);
+        Assert.Equal(firstPart, item.SourcePath);
+        Assert.False(item.IsValid);
+        Assert.Equal(2, item.PartCount);
+        Assert.Contains(Path.GetFileName(firstPart), item.ErrorMessage);
+
+        // Without the later parts there is nothing to report.
+        viewModel.ClearItemsCommand.Execute(null);
+        foreach (var part in VaultVolumes.ExistingParts(firstPart[..^4]))
+            File.Delete(part);
+        await viewModel.AddDroppedSourcesAsync([temp.Path]);
+        Assert.Empty(viewModel.Items);
+    }
+
+    [Fact]
     public async Task VaultInParts_OnlyLaterPartSelected_AsksForTheFirst()
     {
         using var temp = new TempDirectory();
@@ -246,6 +272,49 @@ public sealed class DecryptViewModelTests
     }
 
     [Fact]
+    public async Task FolderNames_ViewNames_ListsTheMapAndChangesNothing()
+    {
+        using var temp = new TempDirectory();
+        Directory.CreateDirectory(Path.Combine(temp.Path, "album", "summer"));
+        var errors = new RecordingErrorDialog();
+        var viewModel = new FolderNamesViewModel(
+            new StubFilePicker(), errors, new SettingsService(),
+            new FolderNameProtectionService(
+                new TextCryptoService(), NullLogger<FolderNameProtectionService>.Instance));
+        await viewModel.SelectFolderAsync(temp.Path);
+        viewModel.Password = viewModel.ConfirmPassword = PartsPassword;
+        await viewModel.EncryptCommand.ExecuteAsync(null);
+        string[] Tree() => Directory.GetFileSystemEntries(temp.Path, "*", SearchOption.AllDirectories)
+            .Order(StringComparer.Ordinal).ToArray();
+        var before = Tree();
+        Assert.DoesNotContain(before, path => path.Contains("album"));
+
+        await viewModel.ShowNameMapCommand.ExecuteAsync(null);
+
+        Assert.Empty(errors.Messages);
+        Assert.True(viewModel.IsNameMapVisible);
+        Assert.Equal(["album", "album/summer"], viewModel.NameMapRows.Select(row => row.OriginalPath));
+        Assert.All(viewModel.NameMapRows, row => Assert.True(
+            Directory.Exists(Path.Combine(temp.Path, row.ProtectedPath))));
+        Assert.Equal(before, Tree());
+
+        // Search works from the original name and from the name on disk.
+        var summer = viewModel.NameMapRows[1];
+        viewModel.NameMapSearch = "SUMMER";
+        Assert.Equal(summer, Assert.Single(viewModel.NameMapRows));
+        viewModel.NameMapSearch = summer.ProtectedName;
+        Assert.Equal(summer, Assert.Single(viewModel.NameMapRows));
+
+        // Another password hides the names; a wrong one does not show them.
+        viewModel.Password = "another-password";
+        Assert.False(viewModel.IsNameMapVisible);
+        Assert.Empty(viewModel.NameMapRows);
+        await viewModel.ShowNameMapCommand.ExecuteAsync(null);
+        Assert.False(viewModel.IsNameMapVisible);
+        Assert.Single(errors.Messages);
+    }
+
+    [Fact]
     public async Task Decrypt_IsReadyOnlyWithAValidVaultAndAPassword()
     {
         using var temp = new TempDirectory();
@@ -288,7 +357,7 @@ public sealed class DecryptViewModelTests
         Assert.False(viewModel.CanEncrypt);
         Assert.Equal(Text("SourceRequired"), viewModel.ReadinessHint);
 
-        viewModel.SelectSourceFiles([source]);
+        viewModel.SelectSources([source]);
         Assert.Equal(Text("PasswordRequired"), viewModel.ReadinessHint);
 
         viewModel.Password = new string('a', minimum - 1);
@@ -313,7 +382,7 @@ public sealed class DecryptViewModelTests
         var errors = new RecordingErrorDialog();
         var viewModel = CreateEncryptViewModel(temp.Path, errors, out var output);
 
-        viewModel.SelectSourceFiles(files);
+        viewModel.SelectSources(files);
         viewModel.BundleFiles = bundle;
         viewModel.BundleName = "my files";
         viewModel.Password = viewModel.ConfirmPassword = PartsPassword;
@@ -349,7 +418,7 @@ public sealed class DecryptViewModelTests
         foreach (var file in files)
             File.WriteAllText(file, "content");
         var viewModel = CreateEncryptViewModel(temp.Path, new RecordingErrorDialog(), out _);
-        viewModel.SelectSourceFiles(files[..2]);
+        viewModel.SelectSources(files[..2]);
         viewModel.Password = viewModel.ConfirmPassword = PartsPassword;
         viewModel.BundleFiles = true;
         Assert.Equal(Path.GetFileName(temp.Path), viewModel.BundleName);
@@ -371,7 +440,7 @@ public sealed class DecryptViewModelTests
         }
 
         // The first file is the same as before; the added one repeats its name.
-        viewModel.SelectSourceFiles(files);
+        viewModel.SelectSources(files);
         Assert.False(viewModel.CanEncrypt);
         viewModel.BundleFiles = false;
         Assert.True(viewModel.CanEncrypt);
@@ -391,7 +460,7 @@ public sealed class DecryptViewModelTests
         var errors = new RecordingErrorDialog();
         var viewModel = CreateEncryptViewModel(temp.Path, errors, out var output);
 
-        viewModel.SelectSourceFiles(bundle ? [large, small] : [large]);
+        viewModel.SelectSources(bundle ? [large, small] : [large]);
         viewModel.BundleFiles = bundle;
         viewModel.BundleName = "bundle";
         viewModel.SplitVault = true;
@@ -418,6 +487,55 @@ public sealed class DecryptViewModelTests
         Assert.Equal(content, await File.ReadAllBytesAsync(Assert.Single(restored)));
     }
 
+    [Fact]
+    public async Task Encrypt_FilesAndFolders_ShareOneVaultWithoutExcludedFolders()
+    {
+        using var temp = new TempDirectory();
+        var photos = Path.Combine(temp.Path, "photos");
+        foreach (var folder in new[] { "keep", "private" })
+        {
+            Directory.CreateDirectory(Path.Combine(photos, folder));
+            await File.WriteAllTextAsync(Path.Combine(photos, folder, "a.txt"), folder);
+        }
+        var note = Path.Combine(temp.Path, "note.txt");
+        await File.WriteAllTextAsync(note, "note");
+        var errors = new RecordingErrorDialog();
+        var viewModel = CreateEncryptViewModel(temp.Path, errors, out var output,
+            new StubFilePicker { Folders = [Path.Combine(photos, "private")] });
+
+        // A folder first, with an exclusion that must survive adding a file.
+        viewModel.SelectSources([photos]);
+        Assert.True(viewModel.IsFolderSource);
+        viewModel.IsFolderModePerFile = true;
+        await viewModel.BrowseExcludedFoldersCommand.ExecuteAsync(null);
+        viewModel.AddSources([note]);
+
+        Assert.True(viewModel.IsMixedSource);
+        Assert.True(viewModel.IsBundle);
+        Assert.False(viewModel.IsFolderSource);
+        Assert.False(viewModel.CanChooseVaultPerFile);
+        Assert.Single(viewModel.ExcludedFolders);
+        Assert.Equal(Path.GetFileName(temp.Path), viewModel.BundleName);
+        viewModel.BundleName = "trip";
+        viewModel.Password = viewModel.ConfirmPassword = PartsPassword;
+        await viewModel.EncryptCommand.ExecuteAsync(null);
+
+        Assert.Empty(errors.Messages);
+        var restored = Path.Combine(temp.Path, "restored");
+        await new FileEncryptor(consumerThreads: 2).DecryptFolderZipAsync(
+            Path.Combine(output, "trip.safe"), restored, Encoding.UTF8.GetBytes(PartsPassword));
+        Assert.Equal(
+            ["note.txt", Path.Combine("photos", "keep", "a.txt")],
+            Directory.GetFiles(restored, "*", SearchOption.AllDirectories)
+                .Select(path => Path.GetRelativePath(restored, path)).Order(StringComparer.Ordinal));
+
+        // A new selection starts over.
+        viewModel.SelectSources([note]);
+        Assert.False(viewModel.HasFolderSources);
+        Assert.Empty(viewModel.ExcludedFolders);
+        Assert.False(viewModel.IsBundle);
+    }
+
     [Theory]
     [InlineData(OutputFileNameMode.Md5)]
     [InlineData(OutputFileNameMode.Sha256)]
@@ -430,7 +548,7 @@ public sealed class DecryptViewModelTests
             await File.WriteAllTextAsync(file, Path.GetFileName(file));
         var errors = new RecordingErrorDialog();
         var viewModel = CreateEncryptViewModel(temp.Path, errors, out var output);
-        viewModel.SelectSourceFiles(files);
+        viewModel.SelectSources(files);
         viewModel.BundleFiles = true;
         viewModel.BundleName = "secret";
         viewModel.EncryptFileNames = true;
@@ -470,10 +588,10 @@ public sealed class DecryptViewModelTests
 
     /// <summary>A view model that encrypts below <paramref name="root"/>, not into the user's folder.</summary>
     private static EncryptViewModel CreateEncryptViewModel(
-        string root, IErrorDialogService errors, out string output)
+        string root, IErrorDialogService errors, out string output, IFilePickerService? picker = null)
     {
         var viewModel = new EncryptViewModel(
-            new StubFilePicker(), errors, new SettingsService(),
+            picker ?? new StubFilePicker(), errors, new SettingsService(),
             NullLogger<FileEncryptor>.Instance);
         output = Path.Combine(root, "encrypted");
         typeof(EncryptViewModel)

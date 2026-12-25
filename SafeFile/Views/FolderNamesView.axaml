@@ -93,11 +93,47 @@
          </Button>
        </TextBox.InnerRightContent>
      </TextBox></Grid>
-     <Button Theme="{StaticResource OutlinedButtonTheme}" Command="{Binding CheckManifestCommand}" IsEnabled="{Binding CanCheckManifest}" Content="{loc:Tr CheckManifest}"/>
+     <WrapPanel ItemSpacing="8" LineSpacing="8">
+      <Button Theme="{StaticResource OutlinedButtonTheme}" Command="{Binding CheckManifestCommand}" IsEnabled="{Binding CanCheckManifest}" Content="{loc:Tr CheckManifest}"/>
+      <Button Theme="{StaticResource OutlinedButtonTheme}" Command="{Binding ShowNameMapCommand}" IsEnabled="{Binding CanCheckManifest}" ToolTip.Tip="{loc:Tr FolderNameMapHint}" Content="{loc:Tr ShowFolderNameMap}"/>
+     </WrapPanel>
      <TextBlock Text="{loc:Tr FolderNameMethod}" FontWeight="Medium"/><StackPanel Orientation="Horizontal" Spacing="16" IsEnabled="{Binding !IsModeLocked}"><RadioButton Content="MD5" IsChecked="{Binding IsMd5Mode}" GroupName="FolderNameMode"/><RadioButton Content="SHA-256" IsChecked="{Binding IsShaMode}" GroupName="FolderNameMode"/><RadioButton Content="AES" IsChecked="{Binding IsAesMode}" GroupName="FolderNameMode"/></StackPanel>
      <TextBlock Text="{loc:Tr FolderModeLocked}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" IsVisible="{Binding IsModeLocked}"/>
     </StackPanel></Border>
    </Grid>
+   <Border Classes="card" Padding="16" IsVisible="{Binding IsNameMapVisible}">
+    <StackPanel Spacing="10">
+     <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="2">
+       <TextBlock Text="{loc:Tr FolderNameMap}" FontSize="15" FontWeight="SemiBold"/>
+       <TextBlock Text="{loc:Tr FolderNameMapHint}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"/>
+      </StackPanel>
+      <Button Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Top" Theme="{StaticResource OutlinedButtonTheme}" Command="{Binding HideNameMapCommand}" Content="{loc:Tr Close}"/>
+     </Grid>
+     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <TextBox Text="{Binding NameMapSearch}" PlaceholderText="{loc:Tr FolderNameMapSearch}" AutomationProperties.Name="{loc:Tr FolderNameMapSearch}">
+       <TextBox.InnerLeftContent><PathIcon Classes="input-icon" Data="{StaticResource SearchIcon}"/></TextBox.InnerLeftContent>
+      </TextBox>
+      <TextBlock Grid.Column="1" Text="{Binding NameMapCount}" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+     </Grid>
+     <Grid ColumnDefinitions="*,*" ColumnSpacing="12" Margin="10,0">
+      <TextBlock Classes="group-title" Text="{loc:Tr FolderOriginalName}"/>
+      <TextBlock Grid.Column="1" Classes="group-title" Text="{loc:Tr FolderProtectedName}"/>
+     </Grid>
+     <TextBlock Text="{loc:Tr FolderNameMapNoMatch}" Margin="10,0" IsVisible="{Binding HasNoNameMapRows}" Foreground="{DynamicResource SecondaryTextBrush}"/>
+     <ListBox ItemsSource="{Binding NameMapRows}" MaxHeight="280" Background="Transparent" Padding="0" IsVisible="{Binding !HasNoNameMapRows}" AutomationProperties.Name="{loc:Tr FolderNameMap}">
+      <ListBox.Styles>
+       <Style Selector="ListBoxItem"><Setter Property="Padding" Value="10,6"/><Setter Property="MinHeight" Value="0"/></Style>
+      </ListBox.Styles>
+      <ListBox.ItemTemplate><DataTemplate x:DataType="vm:FolderNameMapRow">
+       <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+        <SelectableTextBlock Text="{Binding OriginalPath}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding OriginalPath}"/>
+        <SelectableTextBlock Grid.Column="1" Text="{Binding ProtectedName}" FontFamily="Consolas" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ProtectedPath}"/>
+       </Grid>
+      </DataTemplate></ListBox.ItemTemplate>
+     </ListBox>
+    </StackPanel>
+   </Border>
    <Border Background="{DynamicResource WarningSubtleBrush}"
            CornerRadius="8" Padding="14,11"
            IsVisible="{Binding HasManifest}">

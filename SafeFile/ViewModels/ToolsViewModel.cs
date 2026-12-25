@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -47,6 +48,14 @@ public sealed partial class ToolsViewModel : ViewModelBase
 
     [ObservableProperty] private string _hashInput = "";
     [ObservableProperty] private string _hashResult = "";
+    [ObservableProperty] private bool _hashFromFile;
+    [ObservableProperty] private string _hashFilePath = "";
+    [ObservableProperty] private string _hashFileSize = "";
+    [ObservableProperty] private bool _isHashingFile;
+    [ObservableProperty] private double _hashProgress;
+    [ObservableProperty] private string _expectedHash = "";
+    private byte[] _hash = [];
+    private CancellationTokenSource? _hashCts;
     [ObservableProperty] private bool _hashUseHex = true;
     [ObservableProperty] private HashAlgorithmOption _selectedHashAlgorithm = DefaultHashAlgorithm;
     [ObservableProperty] private string _hashStatus = "";
@@ -80,7 +89,39 @@ public sealed partial class ToolsViewModel : ViewModelBase
     /// <summary>MD5 and SHA-1: fine for comparing, not for security.</summary>
     public bool IsLegacyHash =>
         SelectedHashAlgorithm.Algorithm is TextHashAlgorithm.Md5 or TextHashAlgorithm.Sha1;
-    public bool CanCalculateHash => HashInput.Length > 0;
+    public bool HashFromText
+    {
+        get => !HashFromFile;
+        set
+        {
+            if (value)
+                HashFromFile = false;
+        }
+    }
+    public bool HasHashFile => HashFilePath.Length > 0;
+    public string HashFileName => Path.GetFileName(HashFilePath);
+    public bool CanCalculateHash => !IsHashingFile && (HashFromFile ? HasHashFile : HashInput.Length > 0);
+
+    // ── Comparison with a hash the user already has ───────────────
+    public bool HasHashComparison => HasHashResult && NormalizedExpectedHash.Length > 0;
+    public bool IsHashMatch => HasHashComparison &&
+        (string.Equals(NormalizedExpectedHash, Convert.ToHexString(_hash), StringComparison.OrdinalIgnoreCase) ||
+         NormalizedExpectedHash == Convert.ToBase64String(_hash));
+    public bool IsHashMismatch => HasHashComparison && !IsHashMatch;
+    public string HashComparison => !HasHashComparison
+        ? ""
+        : L(IsHashMatch ? "ToolsHashMatches" : "ToolsHashDiffers");
+
+    /// <summary>Accepts a bare hash, a checksum line ("hash  file") and a prefix ("sha256:hash").</summary>
+    private string NormalizedExpectedHash
+    {
+        get
+        {
+            var first = ExpectedHash.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries)
+                .FirstOrDefault() ?? "";
+            return first[(first.LastIndexOf(':') + 1)..];
+        }
+    }
 
     private string _encryptSuggestedFileName = "encrypted-text.txt";
     private string _decryptSuggestedFileName = "decrypted-text.txt";
@@ -108,7 +149,9 @@ public sealed partial class ToolsViewModel : ViewModelBase
 
     public IAsyncRelayCommand EncryptTextCommand { get; }
     public IAsyncRelayCommand DecryptTextCommand { get; }
-    public IRelayCommand CalculateHashCommand { get; }
+    public IAsyncRelayCommand CalculateHashCommand { get; }
+    public IAsyncRelayCommand BrowseHashFileCommand { get; }
+    public IRelayCommand CancelHashCommand { get; }
     public IRelayCommand GeneratePasswordCommand { get; }
     public IRelayCommand ToggleEncryptPasswordCommand { get; }
     public IRelayCommand ToggleDecryptPasswordCommand { get; }
@@ -137,7 +180,13 @@ public sealed partial class ToolsViewModel : ViewModelBase
 
         EncryptTextCommand = new AsyncRelayCommand(EncryptTextAsync);
         DecryptTextCommand = new AsyncRelayCommand(DecryptTextAsync);
-        CalculateHashCommand = new RelayCommand(CalculateHash);
+        CalculateHashCommand = new AsyncRelayCommand(CalculateHashAsync);
+        BrowseHashFileCommand = new AsyncRelayCommand(async () =>
+        {
+            if (await _filePicker.PickFileAsync(L("ToolsSelectHashFile")) is { } path)
+                SelectHashFile(path);
+        });
+        CancelHashCommand = new RelayCommand(() => _hashCts?.Cancel());
         GeneratePasswordCommand = new RelayCommand(GeneratePassword);
         ToggleEncryptPasswordCommand = new RelayCommand(() => ShowEncryptPassword = !ShowEncryptPassword);
         ToggleDecryptPasswordCommand = new RelayCommand(() => ShowDecryptPassword = !ShowDecryptPassword);
@@ -159,15 +208,32 @@ public sealed partial class ToolsViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(HashCharacterCount));
         OnPropertyChanged(nameof(CanCalculateHash));
-        // The shown hash no longer belongs to this text.
-        HashResult = "";
-        HashStatus = "";
+        ClearHashResult(); // The shown hash no longer belongs to this text.
     }
+    partial void OnHashFromFileChanged(bool value)
+    {
+        OnPropertyChanged(nameof(HashFromText));
+        OnPropertyChanged(nameof(CanCalculateHash));
+        ClearHashResult();
+    }
+    partial void OnHashFilePathChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasHashFile));
+        OnPropertyChanged(nameof(HashFileName));
+        OnPropertyChanged(nameof(CanCalculateHash));
+        ClearHashResult();
+    }
+    partial void OnIsHashingFileChanged(bool value) => OnPropertyChanged(nameof(CanCalculateHash));
+    partial void OnExpectedHashChanged(string value) => NotifyHashComparison();
     partial void OnSelectedHashAlgorithmChanged(HashAlgorithmOption value)
     {
         OnPropertyChanged(nameof(IsLegacyHash));
-        if (HasHashResult)
-            CalculateHash();
+        if (!HasHashResult)
+            return;
+        // A file can be large, so it is read again only when the user asks.
+        ClearHashResult();
+        if (!HashFromFile)
+            CalculateTextHash();
     }
     partial void OnEncryptResultChanged(string value) => OnPropertyChanged(nameof(HasEncryptResult));
     partial void OnDecryptResultChanged(string value)
@@ -176,13 +242,17 @@ public sealed partial class ToolsViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanSaveDecryptResult));
     }
     partial void OnDecryptResultIsFileNameChanged(bool value) => OnPropertyChanged(nameof(CanSaveDecryptResult));
-    partial void OnHashResultChanged(string value) => OnPropertyChanged(nameof(HasHashResult));
+    partial void OnHashResultChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasHashResult));
+        NotifyHashComparison();
+    }
     partial void OnGeneratedPasswordChanged(string value) => OnPropertyChanged(nameof(HasGeneratedPassword));
     partial void OnHashUseHexChanged(bool value)
     {
         OnPropertyChanged(nameof(HashUseBase64));
-        if (HashResult.Length > 0)
-            CalculateHash();
+        if (HasHashResult)
+            HashResult = FormatHash();
     }
 
     private async Task EncryptTextAsync()
@@ -296,24 +366,100 @@ public sealed partial class ToolsViewModel : ViewModelBase
         return fileName + ".safe";
     }
 
-    private void CalculateHash()
+    public void SelectHashFile(string path)
+    {
+        if (IsHashingFile || !File.Exists(path))
+            return;
+        HashFromFile = true;
+        HashFilePath = path;
+        HashFileSize = EncryptViewModel.FormatBytes(new FileInfo(path).Length);
+        ClearHashResult(); // The same file may have changed.
+    }
+
+    private async Task CalculateHashAsync()
     {
         if (!CanCalculateHash)
             return;
+        if (HashFromFile)
+            await CalculateFileHashAsync();
+        else
+            CalculateTextHash();
+    }
+
+    private void CalculateTextHash()
+    {
         if (!ValidateTextLength(HashInput, "CannotCalculateHash"))
             return;
         try
         {
-            HashResult = HashUseHex
-                ? TextCryptoService.ComputeHashHex(HashInput, SelectedHashAlgorithm.Algorithm)
-                : TextCryptoService.ComputeHashBase64(HashInput, SelectedHashAlgorithm.Algorithm);
-            HashStatus = F("ToolsHashCalculated", SelectedHashAlgorithm.Name);
+            ShowHash(Convert.FromHexString(
+                TextCryptoService.ComputeHashHex(HashInput, SelectedHashAlgorithm.Algorithm)));
         }
         catch (Exception ex)
         {
             Logger.Error(ex, "Hash calculation failed");
             _ = ShowErrorAsync(ex.Message, L("CannotCalculateHash"));
         }
+    }
+
+    private async Task CalculateFileHashAsync()
+    {
+        var (path, algorithm) = (HashFilePath, SelectedHashAlgorithm.Algorithm);
+        using var cts = new CancellationTokenSource();
+        _hashCts = cts;
+        ClearHashResult();
+        HashProgress = 0;
+        IsHashingFile = true;
+        var progress = new Progress<double>(value =>
+        {
+            if (ReferenceEquals(_hashCts, cts))
+                HashProgress = value;
+        });
+        try
+        {
+            ShowHash(await Task.Run(
+                () => FileHasher.ComputeAsync(path, algorithm, progress, cts.Token), cts.Token));
+        }
+        catch (OperationCanceledException)
+        {
+            HashStatus = L("Cancelled");
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("File hash calculation failed with {ErrorType}", ex.GetType().Name);
+            await ShowErrorAsync(ex.Message, L("CannotCalculateHash"));
+        }
+        finally
+        {
+            _hashCts = null;
+            IsHashingFile = false;
+        }
+    }
+
+    private void ShowHash(byte[] hash)
+    {
+        _hash = hash;
+        HashResult = FormatHash();
+        HashStatus = F("ToolsHashCalculated", SelectedHashAlgorithm.Name);
+    }
+
+    private string FormatHash() => HashUseHex
+        ? Convert.ToHexStringLower(_hash)
+        : Convert.ToBase64String(_hash);
+
+    private void ClearHashResult()
+    {
+        _hash = [];
+        HashResult = "";
+        HashStatus = "";
+    }
+
+    private void NotifyHashComparison()
+    {
+        OnPropertyChanged(nameof(HasHashComparison));
+        OnPropertyChanged(nameof(IsHashMatch));
+        OnPropertyChanged(nameof(IsHashMismatch));
+        OnPropertyChanged(nameof(HashComparison));
     }
 
     private void GeneratePassword()
@@ -377,7 +523,7 @@ public sealed partial class ToolsViewModel : ViewModelBase
 
     private void ClearEncrypt() { EncryptInput = ""; EncryptPassword = ""; EncryptResult = ""; EncryptStatus = ""; }
     private void ClearDecrypt() { DecryptInput = ""; DecryptPassword = ""; DecryptResult = ""; DecryptResultIsFileName = false; DecryptStatus = ""; }
-    private void ClearHash() { HashInput = ""; HashResult = ""; HashStatus = ""; }
+    private void ClearHash() { HashInput = ""; HashFilePath = ""; HashFileSize = ""; ExpectedHash = ""; ClearHashResult(); }
     private Task ShowErrorAsync(string message, string title) => _errorDialog.ShowErrorAsync(message, title);
     private static string L(string key) => LocalizationService.Instance.Get(key);
     private static string F(string key, params object[] args) =>

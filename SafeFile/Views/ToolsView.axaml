@@ -163,17 +163,47 @@
               <StackPanel Spacing="8">
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Spacing="2">
-                    <TextBlock Text="{loc:Tr ToolsTextToHash}" FontSize="15" FontWeight="SemiBold"/>
+                    <TextBlock Text="{loc:Tr ToolsContentToHash}" FontSize="15" FontWeight="SemiBold"/>
                     <TextBlock Text="{loc:Tr ToolsHashHint}" FontSize="12"
                                Foreground="{DynamicResource SecondaryTextBrush}"/>
                   </StackPanel>
                   <TextBlock Grid.Column="1" Text="{Binding HashCharacterCount}"
+                             IsVisible="{Binding HashFromText}"
                              VerticalAlignment="Bottom" FontSize="12"
                              Foreground="{DynamicResource SecondaryTextBrush}"/>
                 </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="16" IsEnabled="{Binding !IsHashingFile}">
+                  <RadioButton Content="{loc:Tr ToolsHashText}" IsChecked="{Binding HashFromText}" GroupName="HashSource"/>
+                  <RadioButton Content="{loc:Tr File}" IsChecked="{Binding HashFromFile}" GroupName="HashSource"/>
+                </StackPanel>
+                <Border Classes="source-drop-zone" IsVisible="{Binding HashFromFile}"
+                        IsEnabled="{Binding !IsHashingFile}"
+                        DragDrop.AllowDrop="True"
+                        DragDrop.DragEnter="OnHashFileDragOver"
+                        DragDrop.DragOver="OnHashFileDragOver"
+                        DragDrop.DragLeave="OnHashFileDragLeave"
+                        DragDrop.Drop="OnHashFileDrop">
+                  <Panel>
+                    <Rectangle Classes="drop-outline"/>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="20,14">
+                      <TextBlock Text="{loc:Tr ToolsDropHashFile}" VerticalAlignment="Center"
+                                 TextWrapping="Wrap" IsVisible="{Binding !HasHashFile}"/>
+                      <StackPanel Spacing="3" VerticalAlignment="Center" IsVisible="{Binding HasHashFile}">
+                        <TextBlock Text="{Binding HashFileName}" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding HashFilePath}"/>
+                        <TextBlock Text="{Binding HashFileSize}" FontSize="12"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+                      </StackPanel>
+                      <Button Grid.Column="1" Theme="{StaticResource OutlinedButtonTheme}"
+                              VerticalAlignment="Center"
+                              Command="{Binding BrowseHashFileCommand}" Content="{loc:Tr SelectFile}"/>
+                    </Grid>
+                  </Panel>
+                </Border>
                 <TextBox Classes="tool-editor" Text="{Binding HashInput}" MaxLength="1000000"
+                         IsVisible="{Binding HashFromText}"
                          PlaceholderText="{loc:Tr ToolsEnterText}" AutomationProperties.Name="{loc:Tr ToolsTextToHash}"/>
-                <WrapPanel ItemSpacing="32" LineSpacing="8">
+                <WrapPanel ItemSpacing="32" LineSpacing="8" IsEnabled="{Binding !IsHashingFile}">
                   <StackPanel Orientation="Horizontal" Spacing="12">
                     <TextBlock Text="{loc:Tr ToolsHashAlgorithm}" FontWeight="Medium" VerticalAlignment="Center"/>
                     <ComboBox ItemsSource="{Binding HashAlgorithms}"
@@ -193,7 +223,14 @@
                 <Grid ColumnDefinitions="*,Auto,Auto">
                   <TextBlock Text="{Binding HashStatus}" VerticalAlignment="Center"
                              Foreground="{DynamicResource SecondaryTextBrush}"/>
+                  <ProgressBar Value="{Binding HashProgress}" Maximum="1" Height="8" Margin="0,0,16,0"
+                               VerticalAlignment="Center" IsVisible="{Binding IsHashingFile}"
+                               AutomationProperties.Name="{loc:Tr Progress}"/>
                   <Button Grid.Column="1" Margin="0,0,8,0" Theme="{StaticResource OutlinedButtonTheme}"
+                          IsVisible="{Binding IsHashingFile}"
+                          Command="{Binding CancelHashCommand}" Content="{loc:Tr CancelOperation}"/>
+                  <Button Grid.Column="1" Margin="0,0,8,0" Theme="{StaticResource OutlinedButtonTheme}"
+                          IsVisible="{Binding !IsHashingFile}"
                           Command="{Binding ClearHashCommand}" Content="{loc:Tr ToolsClear}"/>
                   <Button Grid.Column="2" Theme="{StaticResource PrimaryButtonTheme}"
                           Command="{Binding CalculateHashCommand}" IsEnabled="{Binding CanCalculateHash}" Content="{loc:Tr ToolsCalculateHash}"/>
@@ -210,6 +247,14 @@
                           Theme="{StaticResource OutlinedButtonTheme}"
                           Command="{Binding CopyHashResultCommand}" Content="{loc:Tr ToolsCopy}"/>
                 </Grid>
+                <TextBlock Text="{loc:Tr ToolsExpectedHash}" Margin="0,4,0,0"/>
+                <TextBox Text="{Binding ExpectedHash}" FontFamily="Consolas"
+                         PlaceholderText="{loc:Tr ToolsExpectedHashHint}"
+                         AutomationProperties.Name="{loc:Tr ToolsExpectedHash}"/>
+                <TextBlock Classes="status" Classes.success="{Binding IsHashMatch}"
+                           Classes.error="{Binding IsHashMismatch}"
+                           Text="{Binding HashComparison}" FontWeight="SemiBold" TextWrapping="Wrap"
+                           IsVisible="{Binding HasHashComparison}"/>
               </StackPanel>
             </Border>
           </StackPanel>

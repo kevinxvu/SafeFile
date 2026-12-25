@@ -17,6 +17,9 @@ using Serilog;
 
 namespace SafeFile.ViewModels;
 
+/// <summary>One folder of the manifest: its original path, and the name it has while protected.</summary>
+public sealed record FolderNameMapRow(string OriginalPath, string ProtectedName, string ProtectedPath);
+
 public sealed partial class FolderNamesViewModel : ViewModelBase
 {
     private static readonly Serilog.ILogger Logger = Log.ForContext<FolderNamesViewModel>();
@@ -62,6 +65,14 @@ public sealed partial class FolderNamesViewModel : ViewModelBase
         ? 100
         : (int)Math.Floor(Math.Clamp(StatusProgress, 0, 1) * 100);
 
+    // ── Read-only list of the names in the manifest ───────────────
+    private IReadOnlyList<FolderNameMapRow> _nameMap = [];
+    [ObservableProperty] private bool _isNameMapVisible;
+    [ObservableProperty] private string _nameMapSearch = "";
+    public IReadOnlyList<FolderNameMapRow> NameMapRows { get; private set; } = [];
+    public bool HasNoNameMapRows => NameMapRows.Count == 0;
+    public string NameMapCount => F("FolderNameMapCount", NameMapRows.Count, _nameMap.Count);
+
     public string RootName => string.IsNullOrWhiteSpace(RootPath) ? "" : Path.GetFileName(RootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
     public char PasswordChar => ShowPassword ? '\0' : '•';
     public char ConfirmPasswordChar => ShowConfirmPassword ? '\0' : '•';
@@ -80,6 +91,8 @@ public sealed partial class FolderNamesViewModel : ViewModelBase
     public IAsyncRelayCommand BrowseCommand { get; }
     public IAsyncRelayCommand RefreshCommand { get; }
     public IAsyncRelayCommand CheckManifestCommand { get; }
+    public IAsyncRelayCommand ShowNameMapCommand { get; }
+    public IRelayCommand HideNameMapCommand { get; }
     public IAsyncRelayCommand BrowseExcludedFoldersCommand { get; }
     public IRelayCommand ClearExcludedFoldersCommand { get; }
     public IAsyncRelayCommand EncryptCommand { get; }
@@ -102,6 +115,8 @@ public sealed partial class FolderNamesViewModel : ViewModelBase
         BrowseCommand = new AsyncRelayCommand(BrowseAsync);
         RefreshCommand = new AsyncRelayCommand(RefreshAsync);
         CheckManifestCommand = new AsyncRelayCommand(CheckManifestAsync);
+        ShowNameMapCommand = new AsyncRelayCommand(ShowNameMapAsync);
+        HideNameMapCommand = new RelayCommand(ClearNameMap);
         BrowseExcludedFoldersCommand = new AsyncRelayCommand(BrowseExcludedFoldersAsync);
         ClearExcludedFoldersCommand = new RelayCommand(ClearExcludedFolders);
         EncryptCommand = new AsyncRelayCommand(() => RunAsync(true));
@@ -118,8 +133,10 @@ public sealed partial class FolderNamesViewModel : ViewModelBase
     partial void OnShowPasswordChanged(bool value) => OnPropertyChanged(nameof(PasswordChar));
     partial void OnShowConfirmPasswordChanged(bool value) => OnPropertyChanged(nameof(ConfirmPasswordChar));
     partial void OnSelectedModeChanged(FolderNameProtectionMode value) { OnPropertyChanged(nameof(IsAesMode)); OnPropertyChanged(nameof(IsShaMode)); OnPropertyChanged(nameof(IsMd5Mode)); }
+    partial void OnNameMapSearchChanged(string value) => FilterNameMap();
     partial void OnPasswordChanged(string value)
     {
+        ClearNameMap();
         if (HasManifest && IsManifestVerified) { IsManifestVerified = false; _session = null; ManifestStatus = L("FolderManifestDetected"); }
         NotifyState();
     }
@@ -224,6 +241,7 @@ public sealed partial class FolderNamesViewModel : ViewModelBase
 
     private async Task RefreshAsync()
     {
+        ClearNameMap();
         if (!Directory.Exists(RootPath)) return;
         try
         {
@@ -256,6 +274,57 @@ public sealed partial class FolderNamesViewModel : ViewModelBase
         }
         catch (Exception ex) { IsManifestVerified = false; _session = null; await _errors.ShowErrorAsync(ex.Message, L("FolderManifestInvalid")); }
         finally { if (bytes is not null) CryptographicOperations.ZeroMemory(bytes); }
+    }
+
+    /// <summary>Lists the names in the manifest. Nothing on disk changes.</summary>
+    private async Task ShowNameMapAsync()
+    {
+        if (!CanCheckManifest) return;
+        var (root, password) = (RootPath, Password);
+        byte[]? bytes = null;
+        try
+        {
+            bytes = Encoding.UTF8.GetBytes(password);
+            var content = await _service.ReadManifestAsync(root, bytes);
+            // The folder or the password may have changed while the key was derived.
+            if (IsBusy || root != RootPath || password != Password) return;
+            _nameMap = content.Directories
+                .Select(entry => new FolderNameMapRow(
+                    BelowRoot(entry.OriginalPath),
+                    Path.GetFileName(entry.ProtectedPath),
+                    BelowRoot(entry.ProtectedPath)))
+                .OrderBy(row => row.OriginalPath, StringComparer.CurrentCultureIgnoreCase)
+                .ToArray();
+            FilterNameMap();
+            IsNameMapVisible = true;
+        }
+        catch (Exception ex) { await _errors.ShowErrorAsync(ex.Message, L("FolderNameMapCannotRead")); }
+        finally { if (bytes is not null) CryptographicOperations.ZeroMemory(bytes); }
+    }
+
+    /// <summary>Manifest paths start with the name of the selected folder, which is not renamed.</summary>
+    private static string BelowRoot(string manifestPath) =>
+        manifestPath[(manifestPath.IndexOf('/') + 1)..];
+
+    private void FilterNameMap()
+    {
+        var search = NameMapSearch.Trim();
+        NameMapRows = search.Length == 0
+            ? _nameMap
+            : _nameMap.Where(row =>
+                row.OriginalPath.Contains(search, StringComparison.CurrentCultureIgnoreCase) ||
+                row.ProtectedPath.Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
+        OnPropertyChanged(nameof(NameMapRows));
+        OnPropertyChanged(nameof(HasNoNameMapRows));
+        OnPropertyChanged(nameof(NameMapCount));
+    }
+
+    private void ClearNameMap()
+    {
+        IsNameMapVisible = false;
+        _nameMap = [];
+        NameMapSearch = "";
+        FilterNameMap();
     }
 
     private async Task RunAsync(bool encrypt)
@@ -333,7 +402,7 @@ public sealed partial class FolderNamesViewModel : ViewModelBase
     private void ApplySession(FolderNameSession s)
     { TotalFolders = s.TotalCount; ProtectedFolders = s.ProtectedCount; ClearFolders = s.ClearCount; NewFolders = s.NewCount; ConflictingFolders = s.ConflictCount; }
 
-    private void Reset() { if (IsBusy) return; RootPath = Password = ConfirmPassword = ""; HasFolder = HasManifest = IsManifestVerified = false; SelectedMode = FolderNameProtectionMode.Md5; ExcludedFolders.Clear(); NotifyExcludedState(); _session = null; TotalFolders = ProtectedFolders = ClearFolders = NewFolders = ConflictingFolders = 0; ManifestStatus = L("FolderManifestNone"); StatusMessage = ""; }
+    private void Reset() { if (IsBusy) return; ClearNameMap(); RootPath = Password = ConfirmPassword = ""; HasFolder = HasManifest = IsManifestVerified = false; SelectedMode = FolderNameProtectionMode.Md5; ExcludedFolders.Clear(); NotifyExcludedState(); _session = null; TotalFolders = ProtectedFolders = ClearFolders = NewFolders = ConflictingFolders = 0; ManifestStatus = L("FolderManifestNone"); StatusMessage = ""; }
     private void OpenFolder()
     {
         if (!Directory.Exists(RootPath)) return;
