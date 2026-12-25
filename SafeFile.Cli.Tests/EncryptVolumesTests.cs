@@ -93,6 +93,29 @@ public sealed class EncryptVolumesTests : IDisposable
     }
 
     [Fact]
+    public async Task FolderWithoutTheFirstPart_ReportsTheVault()
+    {
+        var vaults = Path.Combine(root, "vaults");
+        await RunAsync("encrypt", WriteBytes("data.bin", 3 * 1_048_576), "-o", vaults, "--volume-size", VolumeSize);
+        await RunAsync("encrypt", WriteBytes("whole.bin", 10), "-o", vaults);
+        var first = Path.Combine(vaults, "data.bin.safe.001");
+        File.Delete(first);
+
+        foreach (var command in new[] { "info", "verify", "decrypt" })
+        {
+            string[] output = command == "decrypt" ? ["-o", Path.Combine(root, "restored")] : [];
+            var run = await RunAsync([command, vaults, .. output]);
+
+            Assert.NotEqual(0, run.ExitCode);
+            Assert.Equal(2, run.Items.Count());
+            var failed = Assert.Single(run.Items, item => item.GetProperty("status").GetString() == "failed");
+            Assert.Equal(first, failed.GetProperty("path").GetString());
+            Assert.Equal("missing_volume", failed.GetProperty("errorCode").GetString());
+        }
+        Assert.True(File.Exists(Path.Combine(root, "restored", "whole.bin")));
+    }
+
+    [Fact]
     public async Task LaterPart_IsRefused()
     {
         var source = WriteBytes("data.bin", 2 * 1_048_576);

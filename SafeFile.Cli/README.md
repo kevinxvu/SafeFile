@@ -178,7 +178,9 @@ A vault in parts is given, and found, by its first part `NAME.safe.001`; the
 other parts are read from the same folder. A later part (`.002`, …) is refused
 as a source. If a part is missing, the vault fails with `missing_volume`
 before anything is written. `verify` fails the same way, and `info` names the
-missing part. The same applies to `verify` and `info`.
+missing part. When a searched folder holds later parts but no `.001`, the vault
+is listed under the missing `.001` path and fails with `missing_volume` in
+`decrypt`, `verify`, and `info`.
 
 | Option | Default | Description |
 | --- | --- | --- |

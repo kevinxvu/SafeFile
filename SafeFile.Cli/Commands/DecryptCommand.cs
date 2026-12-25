@@ -113,7 +113,7 @@ internal static class DecryptCommand
                 var succeeded = false;
                 try
                 {
-                    if (vault.Header is null)
+                    if (vault.Header is null && !vault.IsFirstVolumeMissing)
                         throw new CliException("invalid_vault", vault.HeaderError ?? "Invalid vault header.");
                     if (vault.MissingVolume is { } missing)
                         throw new CliException("missing_volume",

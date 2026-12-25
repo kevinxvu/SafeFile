@@ -5,6 +5,9 @@ using SafeFile.Core.Crypto;
 
 namespace SafeFile.Core.Services;
 
+/// <summary>Hashes for comparing text or files. MD5 and SHA-1 are not secure against forgery.</summary>
+public enum TextHashAlgorithm { Md5, Sha1, Sha256, Sha384, Sha512 }
+
 public sealed class TextCryptoService
 {
     public const int MaximumTextCharacters = 1_000_000;
@@ -207,14 +210,32 @@ public sealed class TextCryptoService
         return checked((maximumPayloadBytes + 2) / 3 * 4);
     }
 
-    public static string ComputeSha256Hex(string content)
+    public static string ComputeSha256Hex(string content) =>
+        ComputeHashHex(content, TextHashAlgorithm.Sha256);
+
+    /// <summary>Lowercase hexadecimal hash of the strict UTF-8 bytes of <paramref name="content"/>.</summary>
+    public static string ComputeHashHex(string content, TextHashAlgorithm algorithm) =>
+        Convert.ToHexStringLower(ComputeHash(content, algorithm));
+
+    public static string ComputeHashBase64(string content, TextHashAlgorithm algorithm) =>
+        Convert.ToBase64String(ComputeHash(content, algorithm));
+
+    private static byte[] ComputeHash(string content, TextHashAlgorithm algorithm)
     {
         ArgumentNullException.ThrowIfNull(content);
         ValidateCharacterCount(content);
         var bytes = StrictUtf8.GetBytes(content);
         try
         {
-            return Convert.ToHexStringLower(SHA256.HashData(bytes));
+            return algorithm switch
+            {
+                TextHashAlgorithm.Md5 => MD5.HashData(bytes),
+                TextHashAlgorithm.Sha1 => SHA1.HashData(bytes),
+                TextHashAlgorithm.Sha256 => SHA256.HashData(bytes),
+                TextHashAlgorithm.Sha384 => SHA384.HashData(bytes),
+                TextHashAlgorithm.Sha512 => SHA512.HashData(bytes),
+                _ => throw new ArgumentOutOfRangeException(nameof(algorithm))
+            };
         }
         finally
         {
@@ -244,20 +265,8 @@ public sealed class TextCryptoService
         }
     }
 
-    public static string ComputeSha256Base64(string content)
-    {
-        ArgumentNullException.ThrowIfNull(content);
-        ValidateCharacterCount(content);
-        var bytes = StrictUtf8.GetBytes(content);
-        try
-        {
-            return Convert.ToBase64String(SHA256.HashData(bytes));
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(bytes);
-        }
-    }
+    public static string ComputeSha256Base64(string content) =>
+        ComputeHashBase64(content, TextHashAlgorithm.Sha256);
 
     private static void ValidateCharacterCount(string text)
     {

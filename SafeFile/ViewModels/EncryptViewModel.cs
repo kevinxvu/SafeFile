@@ -32,6 +32,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
     private CancellationTokenSource? _activeCts;
     private CancellationTokenSource? _sourceInfoCts;
     private IReadOnlyList<string> _sourcePaths = [];
+    private IReadOnlyList<string> _folderSources = [];
 
     public ObservableCollection<ExcludedFolderItem> ExcludedFolders { get; } = [];
     public bool HasExcludedFolders => ExcludedFolders.Count > 0;
@@ -53,6 +54,14 @@ public sealed partial class EncryptViewModel : ViewModelBase
     [ObservableProperty] private string _sourceFileCountText = "";
 
     public bool IsFolderSource => !IsFileSource;
+    /// <summary>A folder is selected, alone or among other items.</summary>
+    public bool HasFolderSources => _folderSources.Count > 0;
+
+    /// <summary>Several items with a folder among them: they can only share one vault.</summary>
+    public bool IsMixedSource => IsMultipleFileSource && HasFolderSources;
+    public bool CanChooseVaultPerFile => IsMultipleFileSource && !HasFolderSources;
+
+    /// <summary>Several files or folders are selected.</summary>
     public bool IsMultipleFileSource => IsFileSource && _sourcePaths.Count > 1;
     public string SourceFilesTooltip => IsMultipleFileSource
         ? FormatNumberedLines(
@@ -68,6 +77,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(IsFolderSource));
         _sourcePaths = [];
+        _folderSources = [];
         SourcePath = "";
     }
 
@@ -77,10 +87,13 @@ public sealed partial class EncryptViewModel : ViewModelBase
             (_sourcePaths.Count == 0 || !_sourcePaths.Contains(value, PathComparer)))
             _sourcePaths = [value];
         if (string.IsNullOrWhiteSpace(value))
+        {
             _sourcePaths = [];
-        OnPropertyChanged(nameof(IsMultipleFileSource));
+            _folderSources = [];
+        }
         OnPropertyChanged(nameof(SourceFilesTooltip));
         OnPropertyChanged(nameof(SourcePathsTooltip));
+        NotifyOutputShape();
         _sourceInfoCts?.Cancel();
         _sourceInfoCts?.Dispose();
         _sourceInfoCts = new CancellationTokenSource();
@@ -102,7 +115,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
         }
 
         var selectedPaths = IsFileSource
-            ? _sourcePaths.Where(File.Exists).ToArray()
+            ? _sourcePaths.Where(item => File.Exists(item) || Directory.Exists(item)).ToArray()
             : [path];
         var normalizedPath = path.TrimEnd(
             Path.DirectorySeparatorChar,
@@ -117,9 +130,9 @@ public sealed partial class EncryptViewModel : ViewModelBase
 
         HasSourceInfo = true;
         SourceDisplayName = selectedPaths.Length > 1
-            ? F("FilesSelected", selectedPaths.Length)
+            ? F(IsMixedSource ? "ItemsSelected" : "FilesSelected", selectedPaths.Length)
             : Path.GetFileName(normalizedPath);
-        SourceTypeText = L(selectedPaths.Length > 1 ? "Files" : isFile ? "File" : "Folder");
+        SourceTypeText = L(IsMixedSource ? "SeveralItems" : selectedPaths.Length > 1 ? "Files" : isFile ? "File" : "Folder");
         SourceSizeText = L("CalculatingSourceInfo");
         SourceFileCountText = L("CalculatingSourceInfo");
         var excludedPaths = ExcludedFolders.Select(item => item.FullPath).ToArray();
@@ -129,15 +142,9 @@ public sealed partial class EncryptViewModel : ViewModelBase
             var result = await Task.Run(() =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (isFile)
-                    return (
-                        Size: selectedPaths.Sum(file => new FileInfo(file).Length),
-                        FileCount: selectedPaths.Length);
-
                 long size = 0;
                 var fileCount = 0;
-                foreach (var file in EnumerateRegularFiles(
-                             new DirectoryInfo(path), excludedPaths))
+                foreach (var file in EnumerateSourceFiles(selectedPaths, excludedPaths))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     size += file.Length;
@@ -170,7 +177,9 @@ public sealed partial class EncryptViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PasswordStrength))]
     [NotifyPropertyChangedFor(nameof(PasswordStrengthLabel))]
-    [NotifyPropertyChangedFor(nameof(PasswordStrengthForeground))]
+    [NotifyPropertyChangedFor(nameof(IsPasswordWeak))]
+    [NotifyPropertyChangedFor(nameof(IsPasswordMedium))]
+    [NotifyPropertyChangedFor(nameof(IsPasswordStrong))]
     [NotifyPropertyChangedFor(nameof(PasswordChar))]
     private string _password = "";
 
@@ -208,6 +217,10 @@ public sealed partial class EncryptViewModel : ViewModelBase
         }
     }
 
+    public bool IsPasswordWeak => PasswordStrength is > 0 and < 30;
+    public bool IsPasswordMedium => PasswordStrength is >= 30 and < 60;
+    public bool IsPasswordStrong => PasswordStrength >= 60;
+
     public string PasswordStrengthLabel =>
         PasswordStrength switch
         {
@@ -218,19 +231,11 @@ public sealed partial class EncryptViewModel : ViewModelBase
             _ => L("VeryStrong")
         };
 
-    public string PasswordStrengthForeground =>
-        PasswordStrength switch
-        {
-            0 => "Transparent",
-            < 30 => "#E53935",
-            < 60 => "#FB8C00",
-            < 80 => "#43A047",
-            _ => "#00897B"
-        };
-
     // ── Encryption options ────────────────────────────────────────
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstimatedOutputName))]
+    [NotifyPropertyChangedFor(nameof(IsBundleNameEditable))]
+    [NotifyPropertyChangedFor(nameof(HasBundleFolderHint))]
     private bool _encryptFileNames;
 
     [ObservableProperty]
@@ -277,11 +282,97 @@ public sealed partial class EncryptViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFolderModePerFile))]
+    [NotifyPropertyChangedFor(nameof(CanSplitVault))]
     [NotifyPropertyChangedFor(nameof(EstimatedOutputName))]
     private bool _isFolderModeZip = true;
 
     [ObservableProperty]
     private bool _overwriteExisting;
+
+    // ── Several files in one vault ────────────────────────────────
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOneVaultPerFile))]
+    private bool _bundleFiles;
+
+    [ObservableProperty] private string _bundleName = "";
+
+    public bool IsOneVaultPerFile
+    {
+        get => !BundleFiles;
+        set => BundleFiles = !value;
+    }
+
+    /// <summary>The selected files go into one vault, instead of one vault each.</summary>
+    public bool IsBundle => IsMultipleFileSource && (BundleFiles || HasFolderSources);
+
+    /// <summary>With encrypted names, the chosen method names the vault, not the user.</summary>
+    public bool IsBundleNameEditable => IsBundle && !EncryptFileNames;
+    public bool HasBundleFolderHint => IsBundle && EncryptFileNames;
+    public string BundleFolderHint => F("BundleFolderHint", EffectiveBundleName);
+
+    /// <summary>
+    /// The name stored in the vault, which becomes the decrypted folder. A hidden
+    /// name that is not valid must not block encryption, so the default replaces it.
+    /// </summary>
+    private string EffectiveBundleName =>
+        EncryptFileNames && !IsValidBundleName(BundleName.Trim()) && _sourcePaths.Count > 0
+            ? DefaultBundleName(_sourcePaths[0])
+            : BundleName.Trim();
+
+    private static bool IsValidBundleName(string name) =>
+        name is not ("" or "." or "..") &&
+        name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+
+    partial void OnEncryptFileNamesChanged(bool value) => NotifyOutputShape();
+
+    partial void OnBundleFilesChanged(bool value) => NotifyOutputShape();
+    partial void OnBundleNameChanged(string value) => NotifyOutputShape();
+
+    // ── Vault in parts ────────────────────────────────────────────
+    public sealed record VolumeSizeOption(string Label, long Bytes)
+    {
+        public override string ToString() => Label;
+    }
+
+    // Decimal units: the parts then also fit where 1 GB means 1,000,000,000 bytes.
+    public IReadOnlyList<VolumeSizeOption> VolumeSizeOptions { get; } =
+    [
+        new("25 MB", 25_000_000),
+        new("100 MB", 100_000_000),
+        new("700 MB (CD)", 700_000_000),
+        new("1 GB", 1_000_000_000),
+        new("2 GB", 2_000_000_000),
+        new("4 GB (FAT32)", 4_000_000_000)
+    ];
+
+    private VolumeSizeOption DefaultVolumeSize =>
+        VolumeSizeOptions.Single(option => option.Bytes == 2_000_000_000);
+
+    [ObservableProperty] private bool _splitVault;
+    [ObservableProperty] private VolumeSizeOption _selectedVolumeSize;
+
+    /// <summary>One vault per file of a folder cannot be written in parts.</summary>
+    public bool CanSplitVault => IsFileSource || IsFolderModeZip;
+
+    private long? EffectiveVolumeSizeBytes =>
+        SplitVault && CanSplitVault ? SelectedVolumeSize.Bytes : null;
+
+    partial void OnSplitVaultChanged(bool value) => NotifyOutputShape();
+
+    private void NotifyOutputShape()
+    {
+        OnPropertyChanged(nameof(IsBundleNameEditable));
+        OnPropertyChanged(nameof(HasBundleFolderHint));
+        OnPropertyChanged(nameof(BundleFolderHint));
+        OnPropertyChanged(nameof(IsMultipleFileSource));
+        OnPropertyChanged(nameof(HasFolderSources));
+        OnPropertyChanged(nameof(IsMixedSource));
+        OnPropertyChanged(nameof(CanChooseVaultPerFile));
+        OnPropertyChanged(nameof(IsBundle));
+        OnPropertyChanged(nameof(CanSplitVault));
+        OnPropertyChanged(nameof(EstimatedOutputName));
+        NotifyReadiness();
+    }
 
     public bool IsFolderModePerFile
     {
@@ -296,11 +387,13 @@ public sealed partial class EncryptViewModel : ViewModelBase
         {
             if (string.IsNullOrEmpty(SourcePath)) return "";
 
-            if (IsMultipleFileSource)
+            if (IsMultipleFileSource && !IsBundle)
                 return F("MultipleFilesOutput", _sourcePaths.Count);
 
-            var sourceName = Path.GetFileName(
-                SourcePath.TrimEnd(Path.DirectorySeparatorChar));
+            var sourceName = IsBundle
+                ? BundleName.Trim()
+                : Path.GetFileName(
+                    SourcePath.TrimEnd(Path.DirectorySeparatorChar));
 
             if (IsFolderSource && !IsFolderModeZip)
             {
@@ -310,7 +403,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
                     : folderName;
             }
 
-            return EncryptFileNames
+            var vaultName = EncryptFileNames
                 ? SelectedOutputFileNameMode switch
                 {
                     OutputFileNameMode.Sha256 => L("Sha256FileNamePlaceholder"),
@@ -320,6 +413,9 @@ public sealed partial class EncryptViewModel : ViewModelBase
                         : L("EncryptedFolderNamePlaceholder")
                 }
                 : sourceName + ".safe";
+            return EffectiveVolumeSizeBytes is null
+                ? vaultName
+                : vaultName + ".001, .002, …";
         }
     }
 
@@ -372,9 +468,67 @@ public sealed partial class EncryptViewModel : ViewModelBase
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
     [ObservableProperty] private bool _hasError;
 
+    public bool CanEncrypt => !IsEncrypting && MissingInput.Length == 0;
+
+    /// <summary>What is still missing before the main action can run; empty when ready.</summary>
+    public string ReadinessHint
+    {
+        get
+        {
+            return IsEncrypting ? "" : MissingInput;
+        }
+    }
+    public bool HasReadinessHint => ReadinessHint.Length > 0;
+    public bool IsStatusProgressVisible => IsEncrypting || StatusProgress > 0;
+
+    private string MissingInput
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(SourcePath))
+                return L("SourceRequired");
+            if (IsBundle)
+            {
+                if (!IsValidBundleName(EffectiveBundleName))
+                    return L("BundleNameInvalid");
+                if (DuplicateFileName is { } duplicate)
+                    return F("BundleDuplicateName", duplicate);
+            }
+            if (string.IsNullOrEmpty(Password))
+                return L("PasswordRequired");
+            // Core counts the UTF-8 bytes of the password.
+            if (Encoding.UTF8.GetByteCount(Password) < _settings.MinPasswordLength)
+                return F("PasswordTooShort", _settings.MinPasswordLength);
+            if (IsPasswordConfirmationRequired && Password != ConfirmPassword)
+                return L("PasswordsDoNotMatch");
+            return "";
+        }
+    }
+
+    /// <summary>
+    /// A name shared by two selected files, which cannot sit in one vault. Core
+    /// compares the names without case.
+    /// </summary>
+    private string? DuplicateFileName => _sourcePaths
+        .GroupBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
+        .FirstOrDefault(group => group.Count() > 1)?.Key;
+
+    private void NotifyReadiness()
+    {
+        OnPropertyChanged(nameof(CanEncrypt));
+        OnPropertyChanged(nameof(ReadinessHint));
+        OnPropertyChanged(nameof(HasReadinessHint));
+        OnPropertyChanged(nameof(IsStatusProgressVisible));
+    }
+
+    partial void OnPasswordChanged(string value) => NotifyReadiness();
+    partial void OnConfirmPasswordChanged(string value) => NotifyReadiness();
+
     // ── Commands ──────────────────────────────────────────────────
     public IAsyncRelayCommand BrowseSourceCommand { get; }
     public IAsyncRelayCommand BrowseSourceFolderCommand { get; }
+    public IAsyncRelayCommand AddFilesCommand { get; }
+    public IAsyncRelayCommand AddFoldersCommand { get; }
     public IAsyncRelayCommand BrowseExcludedFoldersCommand { get; }
     public IRelayCommand ClearExcludedFoldersCommand { get; }
     public IAsyncRelayCommand EncryptCommand { get; }
@@ -400,9 +554,14 @@ public sealed partial class EncryptViewModel : ViewModelBase
             Logger);
         _settings = _settingsService.Load();
         _encryptFileNames = false;
+        _selectedVolumeSize = DefaultVolumeSize;
 
         BrowseSourceCommand = new AsyncRelayCommand(BrowseFileAsync);
         BrowseSourceFolderCommand = new AsyncRelayCommand(BrowseFolderAsync);
+        AddFilesCommand = new AsyncRelayCommand(async () =>
+            AddSources(await _filePicker.PickFilesAsync(L("SelectSourceFiles"))));
+        AddFoldersCommand = new AsyncRelayCommand(async () =>
+            AddSources(await _filePicker.PickFoldersAsync(L("SelectSourceFolder"))));
         BrowseExcludedFoldersCommand = new AsyncRelayCommand(BrowseExcludedFoldersAsync);
         ClearExcludedFoldersCommand = new RelayCommand(ClearExcludedFolders);
         EncryptCommand = new AsyncRelayCommand(EncryptAsync);
@@ -421,10 +580,14 @@ public sealed partial class EncryptViewModel : ViewModelBase
             _taskbarProgress.Begin();
         else
             _taskbarProgress.End();
+        NotifyReadiness();
     }
 
-    partial void OnStatusProgressChanged(double value) =>
+    partial void OnStatusProgressChanged(double value)
+    {
         _taskbarProgress.Report(value);
+        OnPropertyChanged(nameof(IsStatusProgressVisible));
+    }
 
     public void RefreshSettings()
     {
@@ -433,6 +596,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
 
         _settings = _settingsService.Load();
         OnPropertyChanged(nameof(IsPasswordConfirmationRequired));
+        NotifyReadiness();
     }
 
     private async Task BrowseFileAsync()
@@ -440,23 +604,64 @@ public sealed partial class EncryptViewModel : ViewModelBase
         var paths = await _filePicker.PickFilesAsync(L("SelectSourceFiles"));
 
         if (paths.Count > 0)
-            SelectSourceFiles(paths);
+            SelectSources(paths);
     }
 
-    public void SelectSourceFiles(IEnumerable<string> paths)
+    /// <summary>Replaces the selection with these files and folders.</summary>
+    public void SelectSources(IEnumerable<string> paths)
     {
-        var files = paths.Where(File.Exists).Distinct(PathComparer).ToArray();
-        if (files.Length == 0)
+        var items = ExistingItems(paths);
+        if (items.Length == 0)
             return;
+        if (items.Length == 1 && Directory.Exists(items[0]))
+        {
+            SelectSourceFolder(items[0]);
+            return;
+        }
 
         ClearExcludedFolders();
+        BundleName = "";
+        SetSourceItems(items);
+    }
+
+    /// <summary>Adds files and folders to the selection; excluded folders and the vault name stay.</summary>
+    public void AddSources(IEnumerable<string> paths)
+    {
+        if (_sourcePaths.Count == 0)
+        {
+            SelectSources(paths);
+            return;
+        }
+
+        var items = ExistingItems(_sourcePaths.Concat(paths));
+        if (items.Length > _sourcePaths.Count)
+            SetSourceItems(items);
+    }
+
+    private static string[] ExistingItems(IEnumerable<string> paths) => paths
+        .Where(path => File.Exists(path) || Directory.Exists(path))
+        .Select(Path.TrimEndingDirectorySeparator)
+        .Distinct(PathComparer)
+        .ToArray();
+
+    private void SetSourceItems(string[] items)
+    {
         IsFileSource = true;
-        _sourcePaths = files;
-        SourcePath = files[0];
-        OnPropertyChanged(nameof(IsMultipleFileSource));
-        OnPropertyChanged(nameof(EstimatedOutputName));
-        OnPropertyChanged(nameof(SourceFilesTooltip));
-        OnPropertyChanged(nameof(SourcePathsTooltip));
+        _sourcePaths = items;
+        _folderSources = items.Where(Directory.Exists).ToArray();
+        if (string.IsNullOrWhiteSpace(BundleName))
+            BundleName = DefaultBundleName(items[0]);
+        if (SourcePath == items[0])
+            OnSourcePathChanged(items[0]); // The other items may still differ.
+        else
+            SourcePath = items[0];
+    }
+
+    /// <summary>The name of the folder that holds the item, when it has one.</summary>
+    private static string DefaultBundleName(string file)
+    {
+        var folder = Path.GetFileName(Path.GetDirectoryName(file));
+        return string.IsNullOrWhiteSpace(folder) ? "SafeFile" : folder;
     }
 
     public void SelectSourceFolder(string path)
@@ -466,8 +671,11 @@ public sealed partial class EncryptViewModel : ViewModelBase
 
         ClearExcludedFolders();
         IsFileSource = false;
+        BundleName = "";
         _sourcePaths = [path];
+        _folderSources = [path];
         SourcePath = path;
+        OnPropertyChanged(nameof(HasFolderSources));
         OnPropertyChanged(nameof(SourceFilesTooltip));
         OnPropertyChanged(nameof(SourcePathsTooltip));
     }
@@ -484,7 +692,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
 
     private async Task BrowseExcludedFoldersAsync()
     {
-        if (!IsFolderSource || !Directory.Exists(SourcePath))
+        if (!HasFolderSources)
             return;
         var paths = await _filePicker.PickFoldersAsync(L("SelectExcludedFolders"));
         if (paths.Count == 0)
@@ -492,7 +700,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
         try
         {
             var merged = ExcludedFolderPathValidator.MergeAndValidate(
-                paths, [SourcePath], ExcludedFolders.Select(item => item.FullPath));
+                paths, _folderSources, ExcludedFolders.Select(item => item.FullPath));
             ReplaceExcludedFolders(merged);
         }
         catch (Exception ex)
@@ -541,39 +749,35 @@ public sealed partial class EncryptViewModel : ViewModelBase
         if (IsEncrypting)
             return;
 
-        if (string.IsNullOrWhiteSpace(SourcePath))
+        if (MissingInput is { Length: > 0 } missing)
         {
-            await ShowSubmitErrorAsync(L("SourceRequired"));
-            return;
-        }
-        if (string.IsNullOrEmpty(Password))
-        {
-            await ShowSubmitErrorAsync(L("PasswordRequired"));
-            return;
-        }
-        if (IsPasswordConfirmationRequired && Password != ConfirmPassword)
-        {
-            await ShowSubmitErrorAsync(L("PasswordsDoNotMatch"));
+            await ShowSubmitErrorAsync(missing);
             return;
         }
 
+        var isBundle = IsBundle;
+        var isBatch = IsMultipleFileSource && !isBundle;
+        var bundleName = EffectiveBundleName;
+        var volumeSizeBytes = EffectiveVolumeSizeBytes;
         HasError = false;
         StatusMessage = "";
         Logger.Information(
             "Encryption started for {SourceCount} source(s) using {SourceType} mode {FolderMode}",
             IsFileSource ? _sourcePaths.Count : 1,
             IsFileSource ? "File" : "Folder",
-            IsFileSource ? "File" : IsFolderModeZip ? "Zip" : "PerFile");
+            isBundle ? "Bundle" : IsFileSource ? "File" : IsFolderModeZip ? "Zip" : "PerFile");
         IsEncrypting = true;
         IsStatusBarVisible = true;
 
         var cts = new CancellationTokenSource();
         _activeCts = cts;
         StatusAction = L("Encrypting");
-        StatusCurrentFile = IsMultipleFileSource
+        StatusCurrentFile = isBatch
             ? F("FilesSelected", _sourcePaths.Count)
-            : Path.GetFileName(SourcePath.TrimEnd(Path.DirectorySeparatorChar));
-        StatusCurrentFilePath = IsMultipleFileSource
+            : isBundle
+                ? bundleName + ".safe"
+                : Path.GetFileName(SourcePath.TrimEnd(Path.DirectorySeparatorChar));
+        StatusCurrentFilePath = isBatch || isBundle
             ? FormatNumberedLines(_sourcePaths)
             : SourcePath;
         StatusProgress = 0;
@@ -611,7 +815,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
             if (perFileTotal > 0)
                 return;
 
-            var overallProgress = IsMultipleFileSource && sourceSize is > 0
+            var overallProgress = isBatch && sourceSize is > 0
                 ? Math.Clamp((completedBatchBytes + currentBatchFileBytes * p) /
                     (double)sourceSize.Value, 0, 1)
                 : p;
@@ -623,7 +827,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
                     bytesProcessed,
                     sourceSize.Value,
                     bytesProcessed);
-                StatusBytes = IsMultipleFileSource
+                StatusBytes = isBatch
                     ? F(
                         "BatchSummary",
                         succeededFileCount,
@@ -635,7 +839,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
                 StatusSpeed = estimate.BytesPerSecond is > 0
                     ? FormatSpeed(estimate.BytesPerSecond.Value)
                     : "";
-                StatusEta = !IsFileSource && IsFolderModeZip &&
+                StatusEta = (isBundle || !IsFileSource && IsFolderModeZip) &&
                             overallProgress >= 0.99 && overallProgress < 1
                     ? L("FinalizingEncryption")
                     : estimate.RemainingSeconds is { } remaining
@@ -723,7 +927,10 @@ public sealed partial class EncryptViewModel : ViewModelBase
                 progress: progress,
                 settings: _settings,
                 perFileProgress: perFileProgress,
-                logger: _fileEncryptorLogger);
+                logger: _fileEncryptorLogger)
+            {
+                VolumeSizeBytes = volumeSizeBytes
+            };
 
             var chunkSizeBytes = _settings.GetChunkSizeBytes();
             var kdfParams = _settings.GetKdfParameters();
@@ -731,7 +938,18 @@ public sealed partial class EncryptViewModel : ViewModelBase
             Directory.CreateDirectory(outputDirectory);
 
             string actualOutputPath;
-            if (IsFileSource)
+            if (isBundle)
+            {
+                actualOutputPath = await encryptor.EncryptBundleZipAsync(
+                    _sourcePaths, bundleName,
+                    Path.Combine(outputDirectory, bundleName + ".safe"),
+                    passwordBytes, chunkSizeBytes, kdfParams,
+                    outputFileNameMode: EffectiveOutputFileNameMode,
+                    cancellationToken: cts.Token,
+                    overwriteExisting: OverwriteExisting,
+                    excludedFolderPaths: ExcludedFolders.Select(item => item.FullPath).ToArray());
+            }
+            else if (IsFileSource)
             {
                 var failures = new List<string>();
                 actualOutputPath = outputDirectory;
@@ -754,7 +972,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
                         Logger.Information("Encrypted batch source {SourcePath} to {OutputPath}", sourceFile, actualOutputPath);
                     }
                     catch (OperationCanceledException) { throw; }
-                    catch (Exception ex) when (IsMultipleFileSource)
+                    catch (Exception ex) when (isBatch)
                     {
                         failedFileCount++;
                         failures.Add($"{Path.GetFileName(sourceFile)}: {ex.Message}");
@@ -802,14 +1020,14 @@ public sealed partial class EncryptViewModel : ViewModelBase
 
             StatusProgress = 1.0;
             StatusAction = L("EncryptionCompleted");
-            StatusCurrentFile = IsMultipleFileSource
+            StatusCurrentFile = isBatch
                 ? F("FilesEncrypted", _sourcePaths.Count)
                 : Path.GetFileName(actualOutputPath);
-            StatusCurrentFilePath = IsMultipleFileSource
+            StatusCurrentFilePath = isBatch
                 ? outputDirectory
                 : actualOutputPath;
             StatusEta = "";
-            if (IsMultipleFileSource || perFileTotal > 0)
+            if (isBatch || perFileTotal > 0)
             {
                 StatusBytes = F(
                     "SuccessFailureSummary",
@@ -817,9 +1035,13 @@ public sealed partial class EncryptViewModel : ViewModelBase
                     failedFileCount);
                 StatusSpeed = "";
             }
-            StatusMessage = IsMultipleFileSource
+            StatusMessage = isBatch
                 ? F("MultipleEncryptionSucceeded", _sourcePaths.Count)
-                : F("EncryptionSucceeded", Path.GetFileName(actualOutputPath));
+                : volumeSizeBytes is null
+                    ? F("EncryptionSucceeded", Path.GetFileName(actualOutputPath))
+                    : F("EncryptionSucceededInParts",
+                        Path.GetFileName(actualOutputPath),
+                        VaultVolumes.FindParts(actualOutputPath).Count);
             HasError = false;
             Logger.Information(
                 "Encryption completed successfully: {OutputPath}",
@@ -851,7 +1073,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
                 ? L("EncryptionCompletedWithErrors")
                 : L("EncryptionFailed");
             StatusEta = "";
-            if (IsMultipleFileSource || perFileTotal > 0)
+            if (isBatch || perFileTotal > 0)
             {
                 StatusBytes = F(
                     "SuccessFailureSummary",
@@ -925,6 +1147,10 @@ public sealed partial class EncryptViewModel : ViewModelBase
         SelectedOutputFileNameMode = OutputFileNameMode.Md5;
         OverwriteExisting = false;
         IsFolderModeZip = true;
+        BundleFiles = false;
+        BundleName = "";
+        SplitVault = false;
+        SelectedVolumeSize = DefaultVolumeSize;
     }
 
     private void OpenOutputFolder()
@@ -952,11 +1178,9 @@ public sealed partial class EncryptViewModel : ViewModelBase
     {
         try
         {
-            if (IsFileSource && File.Exists(SourcePath))
-                return _sourcePaths.Sum(path => new FileInfo(path).Length);
-            if (!IsFileSource && Directory.Exists(SourcePath))
-                return EnumerateRegularFiles(
-                        new DirectoryInfo(SourcePath),
+            if (File.Exists(SourcePath) || Directory.Exists(SourcePath))
+                return EnumerateSourceFiles(
+                        _sourcePaths,
                         ExcludedFolders.Select(item => item.FullPath).ToArray())
                     .Sum(file => file.Length);
         }
@@ -992,6 +1216,13 @@ public sealed partial class EncryptViewModel : ViewModelBase
         }
     }
 
+    private static IEnumerable<FileInfo> EnumerateSourceFiles(
+        IEnumerable<string> sources,
+        IReadOnlyCollection<string> excludedFolderPaths) =>
+        sources.SelectMany(path => Directory.Exists(path)
+            ? EnumerateRegularFiles(new DirectoryInfo(path), excludedFolderPaths)
+            : [new FileInfo(path)]);
+
     private static IEnumerable<FileInfo> EnumerateRegularFiles(
         DirectoryInfo directory,
         IReadOnlyCollection<string>? excludedFolderPaths = null)
@@ -1017,7 +1248,7 @@ public sealed partial class EncryptViewModel : ViewModelBase
         }
     }
 
-    private static string FormatBytes(long bytes) =>
+    internal static string FormatBytes(long bytes) =>
         bytes switch
         {
             >= 1_073_741_824 => $"{bytes / 1_073_741_824.0:F1} GB",

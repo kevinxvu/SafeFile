@@ -35,7 +35,7 @@ files and passwords are never sent to a remote service.
   modern multi-core CPUs.
 - Stream data in bounded chunks instead of loading whole files into memory.
 - Preserve existing output unless overwrite is explicitly enabled.
-- Encrypt/decrypt text, calculate SHA-256, and generate secure passwords.
+- Encrypt/decrypt text, calculate hashes, and generate secure passwords.
 - Use Multi-language with Light and Dark themes.
 - Search, filter, and export structured application logs.
 
@@ -43,22 +43,34 @@ files and passwords are never sent to a remote service.
 
 ### Encrypt
 
-Select one or more files, or a folder, enter a password, and choose a mode:
+Select files, folders, or both, enter a password, and choose a mode:
 
 | Source | Mode | Result |
 |---|---|---|
 | One or more files | File | One `.safe` vault per file |
+| Two or more files | One vault for all | One named vault that decrypts to a folder with the files |
+| Folders, or files and folders | One vault for all | One named vault that decrypts to a folder with the items |
 | Folder | ZIP | One vault containing the folder |
 | Folder | PerFile | One vault per regular file, preserving structure |
+
+**Split into parts** writes a vault as `name.safe.001`, `.002`, … of at most the
+chosen size, for FAT32 drives or services with a size limit. Sizes are decimal:
+2 GB is 2,000,000,000 bytes, which Windows shows as 1.86 GB. Keep every part:
+all of them are needed to decrypt. It is not available for PerFile.
 
 ![SafeFile Encrypt screen](docs/images/encrypt-screen.png)
 
 ### Decrypt
 
-Add one vault, multiple vaults, or a folder to scan recursively. The queue shows
+Add one vault, multiple vaults, or a folder to scan recursively. For a vault in
+parts, add its `.safe.001` file; the other parts are read from the same folder. A missing part is
+named in the queue. The queue shows
 each vault's name, authenticated original name, size, progress, and result.
 Large-folder scanning runs away from the UI thread so the window stays
 responsive.
+
+If decryption fails or is cancelled, the partial output is kept unless
+**Delete partial output if decryption fails or is cancelled** is on.
 
 ![SafeFile batch decrypt and vault details](docs/images/decrypt-screen.png)
 
@@ -67,13 +79,15 @@ responsive.
 The **Folder Names** page renames descendant directories without changing file
 names or file contents. Do not delete, edit, rename, or move `.safefile-names`
 while names are protected; this manifest is required to restore them.
+**View names** lists the original and protected names without renaming anything.
 
 ![SafeFile folder-name protection screen](docs/images/folder-screen.png)
 
 ### Tools
 
 The **Tools** page includes authenticated text encryption/decryption (up to
-1,000,000 characters), SHA-256 hashing, and a secure password generator.
+1,000,000 characters), hashing of text or a file (MD5, SHA-1, SHA-256, SHA-384,
+SHA-512) with a check against a published hash, and a secure password generator.
 
 ![SafeFile text encryption tool](docs/images/tools-screen.png)
 
@@ -90,6 +104,15 @@ Documents/SafeFile/
 ```
 
 ![SafeFile Settings screen](docs/images/settings-screen.png)
+
+### Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| Ctrl+1 … Ctrl+7 | Switch pages, in sidebar order |
+| Ctrl+O | Choose files (Encrypt, Decrypt) |
+| Ctrl+Shift+O | Choose a folder (Encrypt, Decrypt, Folder Names) |
+| Enter in a password box | Encrypt or decrypt; check the manifest in Folder Names |
 
 ### Command line
 

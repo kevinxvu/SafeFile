@@ -30,7 +30,7 @@ Empty directories are not preserved.
 Core also provides non-vault utilities:
 
 - `TextCryptoService` encrypts and decrypts portable authenticated text and
-  calculates SHA-256 for UTF-8 text;
+  calculates MD5, SHA-1, SHA-256, SHA-384, and SHA-512 for UTF-8 text;
 - `PasswordGenerator` creates cryptographically random passwords while
   guaranteeing that every selected character group occurs at least once.
 
@@ -62,6 +62,7 @@ SafeFile.Core/
 └── Services/
     ├── SettingsService.cs
     ├── TextCryptoService.cs
+    ├── FileHasher.cs
     ├── PasswordGenerator.cs
     ├── FolderNameProtectionService.cs   # Folder-name protection (app + CLI)
     ├── ExcludedFolderPathValidator.cs   # Excluded-folder validation
@@ -291,7 +292,15 @@ UI inputs:
 Core decrypts to a temporary seekable ZIP and extracts directly into
 `destinationFolder`, validating every extraction path. If extraction fails or
 is cancelled, successfully written and partial output remains available; Core
-does not remove the destination folder.
+does not remove the destination folder unless
+`FileEncryptor.DeleteIncompleteDecryptionOutput` is set. That option, off by
+default, also deletes the partial file of a failed or cancelled file decryption.
+
+A vault in parts (`x.safe.001`, `x.safe.002`, ...) is decrypted by passing its
+first part as `sourcePath`. `VaultVolumes.Inspect` gives the parts, their total
+size, and the first missing part (also `.001` itself) without a password.
+`VaultVolumes.FindMissingFirstParts` finds vaults in a folder that have only later parts; decrypting a set that ends
+early throws `MissingVolumeException`.
 
 Progress is monotonic across both ZIP-decryption stages. Decrypting the vault
 to the temporary ZIP reports from 0% through 60% based on encrypted source
@@ -460,15 +469,19 @@ checking the decoded `SFTX` magic and version. The desktop Tools form uses this
 to distinguish encrypted text from standalone AES-encrypted filenames without
 asking the user to choose an input type.
 
-### 4.10 SHA-256 text hashing
+### 4.10 Text and file hashing
 
 ```csharp
-var hex = TextCryptoService.ComputeSha256Hex(content);
-var base64 = TextCryptoService.ComputeSha256Base64(content);
+var hex = TextCryptoService.ComputeHashHex(content, TextHashAlgorithm.Sha512);
+var base64 = TextCryptoService.ComputeHashBase64(content, TextHashAlgorithm.Sha512);
+byte[] file = await FileHasher.ComputeAsync(path, TextHashAlgorithm.Sha512, progress, cancellationToken);
 ```
 
-Both methods hash strict UTF-8 bytes and enforce the same 1,000,000-character
-limit. SHA-256 is one-way and is not an encryption or password-based operation.
+`TextHashAlgorithm` offers `Md5`, `Sha1`, `Sha256`, `Sha384`, and `Sha512`.
+`ComputeSha256Hex` and `ComputeSha256Base64` are shortcuts for SHA-256.
+The text methods hash strict UTF-8 bytes and enforce the same 1,000,000-character
+limit. `FileHasher` streams a file of any size and reports progress from 0 to 1. A hash is one-way and is not an encryption or password-based operation.
+MD5 and SHA-1 are only for comparing with existing hashes, not for security.
 
 ### 4.11 Generate a password
 
@@ -553,7 +566,7 @@ without sensitive content.
 - Decrypt auto-detects current or legacy text payloads and standalone AES
   filenames; `.safe` is optional. SHA-256 and MD5 names are not reversible and no vault
   picker is offered.
-- Text and hashes support copy/save; recovered filenames are copy-only. Text
+- Text supports copy/save; hashes and recovered filenames are copy-only. Text
   save names are `lowercase_hex(SHA256(UTF8(original content))) + ".txt"`.
 - Tools never logs input, output, hashes, passwords, or generated passwords.
 

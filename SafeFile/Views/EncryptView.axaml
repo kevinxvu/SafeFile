@@ -5,21 +5,10 @@
              x:Class="SafeFile.Views.EncryptView"
              x:DataType="vm:EncryptViewModel"
              Foreground="{DynamicResource PrimaryTextBrush}">
-  <UserControl.Styles>
-    <Style Selector="Border.source-drop-zone">
-      <Setter Property="Background" Value="{DynamicResource SubtleSurfaceBrush}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource StrongBorderBrush}"/>
-    </Style>
-    <Style Selector="Border.source-drop-zone.drag-active">
-      <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-    </Style>
-  </UserControl.Styles>
-
-  <Grid RowDefinitions="*,Auto">
+  <Grid RowDefinitions="*,Auto,Auto">
   <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="24,16,24,24" Spacing="16">
-      <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16"
+      <Border Classes="card" Padding="16"
               IsEnabled="{Binding !IsEncrypting}">
         <StackPanel Spacing="10">
           <Grid>
@@ -31,77 +20,99 @@
           </Grid>
 
           <Border Classes="source-drop-zone"
-                  BorderThickness="2" CornerRadius="6" Height="120"
                   DragDrop.AllowDrop="True"
                   DragDrop.DragEnter="OnSourceDragEnter"
                   DragDrop.DragLeave="OnSourceDragLeave"
                   DragDrop.DragOver="OnSourceDragOver"
                   DragDrop.Drop="OnSourceDrop">
-            <Grid ColumnDefinitions="*,Auto" Margin="22,12">
-              <StackPanel VerticalAlignment="Center" Spacing="5">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                  <PathIcon Data="{StaticResource FolderIcon}" Width="28" Height="28"
-                            Foreground="{DynamicResource SecondaryTextBrush}"/>
-                  <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{loc:Tr DropEncryptSources}"
-                               FontSize="13" FontWeight="Medium"/>
-                    <TextBlock Text="{loc:Tr EncryptDropHintMultiple}" FontSize="11"
-                               Foreground="{DynamicResource SecondaryTextBrush}"/>
-                    <TextBlock Text="{Binding SourceDisplayName}" FontSize="12"
-                               FontWeight="SemiBold" MaxWidth="520"
-                               TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource AccentBrush}"
-                               IsVisible="{Binding HasSourceInfo}"
-                               ToolTip.Tip="{Binding SourceFilesTooltip}"/>
-                    <TextBlock Text="{Binding SourcePath}" FontSize="10"
-                               MaxWidth="520" TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource SecondaryTextBrush}"
-                               IsVisible="{Binding HasSourceInfo}"
-                               ToolTip.Tip="{Binding SourcePathsTooltip}"/>
-                    <StackPanel Orientation="Horizontal" Spacing="6"
-                                IsVisible="{Binding HasSourceInfo}">
-                      <Border Background="{DynamicResource AccentSubtleBrush}"
-                              CornerRadius="9" Padding="8,2">
-                        <TextBlock Text="{Binding SourceTypeText}" FontSize="10"
-                                   Foreground="{DynamicResource AccentBrush}"/>
-                      </Border>
-                      <Border Background="{DynamicResource SurfaceBrush}"
-                              BorderBrush="{DynamicResource BorderBrush}"
-                              BorderThickness="1" CornerRadius="9" Padding="8,2">
-                        <TextBlock Text="{Binding SourceSizeText}" FontSize="10"/>
-                      </Border>
-                      <Border Background="{DynamicResource SurfaceBrush}"
-                              BorderBrush="{DynamicResource BorderBrush}"
-                              BorderThickness="1" CornerRadius="9" Padding="8,2">
-                        <TextBlock Text="{Binding SourceFileCountText}" FontSize="10"/>
-                      </Border>
-                    </StackPanel>
-                  </StackPanel>
+            <Panel>
+              <Rectangle Classes="drop-outline"/>
+              <StackPanel HorizontalAlignment="Center" Spacing="4" Margin="22,18"
+                          IsVisible="{Binding !HasSourceInfo}">
+                <PathIcon Data="{StaticResource FolderIcon}" Width="34" Height="34" Margin="0,0,0,4"
+                          Foreground="{DynamicResource AccentBrush}"/>
+                <TextBlock Text="{loc:Tr DropEncryptSources}" FontSize="14" FontWeight="SemiBold"
+                           TextAlignment="Center" TextWrapping="Wrap"/>
+                <TextBlock Text="{loc:Tr EncryptDropHintMultiple}" FontSize="12"
+                           TextAlignment="Center" TextWrapping="Wrap"
+                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
+                            Spacing="8" Margin="0,8,0,0">
+                  <Button Theme="{StaticResource PrimaryButtonTheme}"
+                          Command="{Binding BrowseSourceCommand}" ToolTip.Tip="Ctrl+O"
+                          Content="{loc:Tr SelectFiles}"/>
+                  <Button Theme="{StaticResource OutlinedButtonTheme}"
+                          Command="{Binding BrowseSourceFolderCommand}" ToolTip.Tip="Ctrl+Shift+O"
+                          Content="{loc:Tr SelectFolder}"/>
                 </StackPanel>
               </StackPanel>
+            <Grid ColumnDefinitions="*,Auto" Margin="20,14"
+                  IsVisible="{Binding HasSourceInfo}">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10"
+                    Margin="0,0,12,0" VerticalAlignment="Center">
+                <PathIcon Data="{StaticResource FolderIcon}" Width="28" Height="28"
+                          Foreground="{DynamicResource AccentBrush}"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                  <TextBlock Text="{Binding SourceDisplayName}" FontSize="14"
+                             FontWeight="SemiBold"
+                             TextTrimming="CharacterEllipsis"
+                             ToolTip.Tip="{Binding SourceFilesTooltip}"/>
+                  <TextBlock Text="{Binding SourcePath}" FontSize="11"
+                             TextTrimming="CharacterEllipsis"
+                             Foreground="{DynamicResource SecondaryTextBrush}"
+                             ToolTip.Tip="{Binding SourcePathsTooltip}"/>
+                  <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
+                    <Border Background="{DynamicResource AccentSubtleBrush}"
+                            CornerRadius="9" Padding="8,2">
+                      <TextBlock Text="{Binding SourceTypeText}" FontSize="11"
+                                 Foreground="{DynamicResource AccentBrush}"/>
+                    </Border>
+                    <Border Background="{DynamicResource SurfaceBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="9" Padding="8,2">
+                      <TextBlock Text="{Binding SourceSizeText}" FontSize="11"/>
+                    </Border>
+                    <Border Background="{DynamicResource SurfaceBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="9" Padding="8,2">
+                      <TextBlock Text="{Binding SourceFileCountText}" FontSize="11"/>
+                    </Border>
+                  </StackPanel>
+                </StackPanel>
+              </Grid>
               <StackPanel Grid.Column="1" Orientation="Horizontal"
                           VerticalAlignment="Center" Spacing="8">
-                <Button Theme="{StaticResource PrimaryButtonTheme}"
-                        Command="{Binding BrowseSourceCommand}">
+                <Button Theme="{StaticResource OutlinedButtonTheme}"
+                        Command="{Binding BrowseSourceCommand}" ToolTip.Tip="Ctrl+O">
                   <TextBlock Text="{loc:Tr SelectFiles}"/>
                 </Button>
                 <Button Theme="{StaticResource OutlinedButtonTheme}"
-                        Command="{Binding BrowseSourceFolderCommand}">
+                        Command="{Binding BrowseSourceFolderCommand}" ToolTip.Tip="Ctrl+Shift+O">
                   <TextBlock Text="{loc:Tr SelectFolder}"/>
+                </Button>
+                <Button Theme="{StaticResource OutlinedButtonTheme}" Content="{loc:Tr AddSources}"
+                        ToolTip.Tip="{loc:Tr AddSourcesHint}">
+                  <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="{loc:Tr AddFiles}" Command="{Binding AddFilesCommand}"/>
+                      <MenuItem Header="{loc:Tr AddFolders}" Command="{Binding AddFoldersCommand}"/>
+                    </MenuFlyout>
+                  </Button.Flyout>
                 </Button>
               </StackPanel>
             </Grid>
+            </Panel>
           </Border>
         </StackPanel>
       </Border>
 
-      <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16"
-              IsVisible="{Binding IsFolderSource}" IsEnabled="{Binding !IsEncrypting}">
+      <Border Classes="card" Padding="16"
+              IsVisible="{Binding HasFolderSources}" IsEnabled="{Binding !IsEncrypting}">
         <StackPanel Spacing="10">
           <Grid ColumnDefinitions="*,Auto,Auto">
             <StackPanel Spacing="2">
               <TextBlock Text="{loc:Tr ExcludedFolders}" FontSize="15" FontWeight="SemiBold"/>
-              <TextBlock Text="{loc:Tr ExcludedFoldersHint}" FontSize="11"
+              <TextBlock Text="{loc:Tr ExcludedFoldersHint}" FontSize="12"
                          Foreground="{DynamicResource SecondaryTextBrush}"/>
             </StackPanel>
             <Button Grid.Column="1" Margin="8,0" Theme="{StaticResource OutlinedButtonTheme}"
@@ -117,11 +128,11 @@
                   <Grid ColumnDefinitions="*,Auto">
                     <StackPanel>
                       <TextBlock Text="{Binding DisplayName}" FontWeight="Medium"/>
-                      <TextBlock Text="{Binding FullPath}" FontSize="10" TextTrimming="CharacterEllipsis"
+                      <TextBlock Text="{Binding FullPath}" FontSize="11" TextTrimming="CharacterEllipsis"
                                  ToolTip.Tip="{Binding FullPath}" Foreground="{DynamicResource SecondaryTextBrush}"/>
                     </StackPanel>
                     <Button Grid.Column="1" Command="{Binding RemoveCommand}"
-                            Theme="{StaticResource OutlinedButtonTheme}" Content="×"/>
+                            Theme="{StaticResource InputButtonTheme}" Margin="0" ToolTip.Tip="{loc:Tr RemoveFromList}" AutomationProperties.Name="{loc:Tr RemoveFromList}"><PathIcon Data="{StaticResource CloseIcon}" Width="12" Height="12"/></Button>
                   </Grid>
                 </Border>
               </DataTemplate>
@@ -131,43 +142,67 @@
       </Border>
 
       <Grid ColumnDefinitions="*,16,*" IsEnabled="{Binding !IsEncrypting}">
-        <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16">
+        <Border Grid.Column="0" Classes="card" Padding="16">
           <StackPanel Spacing="8">
             <TextBlock Text="{loc:Tr Security}" FontSize="15" FontWeight="SemiBold"/>
             <TextBlock Text="{loc:Tr Password}"/>
             <Grid ColumnDefinitions="*,Auto">
               <TextBox Grid.Column="0" Text="{Binding Password}"
-                       PasswordChar="{Binding PasswordChar}"/>
-              <Button Grid.Column="1" Margin="6,0,0,0" Width="38"
-                      Padding="8" Theme="{StaticResource OutlinedButtonTheme}"
-                      Command="{Binding TogglePasswordVisibilityCommand}"
-                      ToolTip.Tip="{loc:Tr TogglePassword}">
-                <PathIcon Data="{StaticResource EyeIcon}" Width="17" Height="17"/>
-              </Button>
+                       PasswordChar="{Binding PasswordChar}" AutomationProperties.Name="{loc:Tr Password}">
+                <TextBox.KeyBindings>
+                  <KeyBinding Gesture="Enter" Command="{Binding EncryptCommand}"/>
+                </TextBox.KeyBindings>
+                <TextBox.InnerLeftContent>
+                  <PathIcon Classes="input-icon" Data="{StaticResource LockIcon}"/>
+                </TextBox.InnerLeftContent>
+                <TextBox.InnerRightContent>
+                  <Button Theme="{StaticResource InputButtonTheme}"
+                          Command="{Binding TogglePasswordVisibilityCommand}"
+                          ToolTip.Tip="{loc:Tr TogglePassword}"
+                          AutomationProperties.Name="{loc:Tr TogglePassword}">
+                    <Panel>
+                      <PathIcon Data="{StaticResource EyeIcon}" Width="17" Height="17" IsVisible="{Binding !ShowPassword}"/>
+                      <PathIcon Data="{StaticResource EyeOffIcon}" Width="17" Height="17" IsVisible="{Binding ShowPassword}"/>
+                    </Panel>
+                  </Button>
+                </TextBox.InnerRightContent>
+              </TextBox>
             </Grid>
             <TextBlock Text="{loc:Tr ConfirmPassword}"
                        IsVisible="{Binding IsPasswordConfirmationRequired}"/>
             <Grid ColumnDefinitions="*,Auto"
                   IsVisible="{Binding IsPasswordConfirmationRequired}">
               <TextBox Grid.Column="0" Text="{Binding ConfirmPassword}"
-                       PasswordChar="{Binding ConfirmPasswordChar}"/>
-              <Button Grid.Column="1" Margin="6,0,0,0" Width="38"
-                      Padding="8" Theme="{StaticResource OutlinedButtonTheme}"
-                      Command="{Binding ToggleConfirmPasswordVisibilityCommand}"
-                      ToolTip.Tip="{loc:Tr ToggleConfirmPassword}">
-                <PathIcon Data="{StaticResource EyeIcon}" Width="17" Height="17"/>
-              </Button>
+                       PasswordChar="{Binding ConfirmPasswordChar}" AutomationProperties.Name="{loc:Tr ConfirmPassword}">
+                <TextBox.KeyBindings>
+                  <KeyBinding Gesture="Enter" Command="{Binding EncryptCommand}"/>
+                </TextBox.KeyBindings>
+                <TextBox.InnerLeftContent>
+                  <PathIcon Classes="input-icon" Data="{StaticResource LockIcon}"/>
+                </TextBox.InnerLeftContent>
+                <TextBox.InnerRightContent>
+                  <Button Theme="{StaticResource InputButtonTheme}"
+                          Command="{Binding ToggleConfirmPasswordVisibilityCommand}"
+                          ToolTip.Tip="{loc:Tr ToggleConfirmPassword}"
+                          AutomationProperties.Name="{loc:Tr ToggleConfirmPassword}">
+                    <Panel>
+                      <PathIcon Data="{StaticResource EyeIcon}" Width="17" Height="17" IsVisible="{Binding !ShowConfirmPassword}"/>
+                      <PathIcon Data="{StaticResource EyeOffIcon}" Width="17" Height="17" IsVisible="{Binding ShowConfirmPassword}"/>
+                    </Panel>
+                  </Button>
+                </TextBox.InnerRightContent>
+              </TextBox>
             </Grid>
             <Grid ColumnDefinitions="*,Auto">
-              <ProgressBar Grid.Column="0" Value="{Binding PasswordStrength}" Minimum="0" Maximum="100" Height="6"/>
+              <ProgressBar Grid.Column="0" Classes="strength"
+                           Classes.weak="{Binding IsPasswordWeak}"
+                           Classes.medium="{Binding IsPasswordMedium}"
+                           Classes.strong="{Binding IsPasswordStrong}"
+                           AutomationProperties.Name="{loc:Tr PasswordStrength}"
+                           Value="{Binding PasswordStrength}" Minimum="0" Maximum="100" Height="6"/>
               <TextBlock Grid.Column="1" Text="{Binding PasswordStrengthLabel}" Margin="8,0,0,0"/>
             </Grid>
-          </StackPanel>
-        </Border>
-
-        <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16">
-          <StackPanel Spacing="10">
-            <TextBlock Text="{loc:Tr EncryptionOptions}" FontSize="15" FontWeight="SemiBold"/>
+            <TextBlock Classes="group-title" Text="{loc:Tr FileNamesGroup}" Margin="0,8,0,0"/>
             <CheckBox Content="{loc:Tr EncryptFileNames}"
                       IsChecked="{Binding EncryptFileNames}"/>
             <StackPanel Margin="24,0,0,0"
@@ -191,10 +226,53 @@
                              ToolTip.Tip="{loc:Tr AesOutputFileNameHint}"/>
               </StackPanel>
             </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="2" Classes="card" Padding="16">
+          <StackPanel Spacing="10">
+            <TextBlock Text="{loc:Tr EncryptionOptions}" FontSize="15" FontWeight="SemiBold"/>
+            <TextBlock Classes="group-title" Text="{loc:Tr Output}"/>
             <CheckBox Content="{loc:Tr OverwriteSafe}"
                       IsChecked="{Binding OverwriteExisting}"/>
+            <WrapPanel IsVisible="{Binding CanSplitVault}">
+              <CheckBox Content="{loc:Tr SplitVault}" Margin="0,0,10,0"
+                        IsChecked="{Binding SplitVault}"
+                        ToolTip.Tip="{loc:Tr SplitVaultHint}"/>
+              <ComboBox ItemsSource="{Binding VolumeSizeOptions}"
+                        SelectedItem="{Binding SelectedVolumeSize}"
+                        IsVisible="{Binding SplitVault}"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="{loc:Tr VolumeSize}"/>
+            </WrapPanel>
+            <StackPanel Spacing="8" IsVisible="{Binding IsMultipleFileSource}">
+              <TextBlock Classes="group-title" Text="{loc:Tr MultipleFilesProcessing}" Margin="0,8,0,0"/>
+              <TextBlock Text="{loc:Tr MixedBundleHint}" TextWrapping="Wrap"
+                         IsVisible="{Binding IsMixedSource}"/>
+              <WrapPanel ItemSpacing="16" IsVisible="{Binding CanChooseVaultPerFile}">
+                <RadioButton Content="{loc:Tr OneVaultPerFile}" IsChecked="{Binding IsOneVaultPerFile}" GroupName="MultipleFilesMode"/>
+                <RadioButton Content="{loc:Tr BundleFiles}" IsChecked="{Binding BundleFiles}" GroupName="MultipleFilesMode"
+                             ToolTip.Tip="{loc:Tr BundleFilesHint}"/>
+              </WrapPanel>
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8"
+                    IsVisible="{Binding IsBundleNameEditable}">
+                <TextBlock Text="{loc:Tr BundleName}" VerticalAlignment="Center"/>
+                <TextBox Grid.Column="1" Text="{Binding BundleName}"
+                         AutomationProperties.Name="{loc:Tr BundleName}">
+                  <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding EncryptCommand}"/>
+                  </TextBox.KeyBindings>
+                </TextBox>
+                <TextBlock Grid.Column="2" Text=".safe" VerticalAlignment="Center"
+                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+              </Grid>
+              <TextBlock Text="{Binding BundleFolderHint}" FontSize="12"
+                         TextWrapping="Wrap"
+                         IsVisible="{Binding HasBundleFolderHint}"
+                         Foreground="{DynamicResource SecondaryTextBrush}"/>
+            </StackPanel>
             <StackPanel Spacing="10" IsVisible="{Binding IsFolderSource}">
-              <TextBlock Text="{loc:Tr FolderProcessing}" FontWeight="Medium" Margin="0,4,0,0"/>
+              <TextBlock Classes="group-title" Text="{loc:Tr FolderProcessing}" Margin="0,8,0,0"/>
               <StackPanel Orientation="Horizontal" Spacing="16">
                 <RadioButton Content="{loc:Tr FolderModeZip}" IsChecked="{Binding IsFolderModeZip}" GroupName="FolderMode"/>
                 <RadioButton Content="{loc:Tr FolderModePerFile}" IsChecked="{Binding IsFolderModePerFile}" GroupName="FolderMode"/>
@@ -204,51 +282,65 @@
         </Border>
       </Grid>
 
-      <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16">
-        <Grid ColumnDefinitions="*,Auto,Auto,Auto"
-              RowDefinitions="Auto,Auto">
-          <StackPanel Grid.Column="0" Spacing="2">
-            <TextBlock Text="{loc:Tr EstimatedOutput}" FontSize="11"/>
-            <TextBlock Text="{Binding EstimatedOutputName}"
-                       FontWeight="SemiBold"
-                       TextTrimming="CharacterEllipsis"
-                       ToolTip.Tip="{Binding EstimatedOutputName}"/>
-          </StackPanel>
-          <Button Grid.Column="1" Margin="12,0,8,0"
-                  Theme="{StaticResource OutlinedButtonTheme}"
-                  Command="{Binding ResetCommand}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource RefreshIcon}" Width="15" Height="15"/>
-              <TextBlock Text="{loc:Tr Reset}" VerticalAlignment="Center"/>
-            </StackPanel>
-          </Button>
-          <Button Grid.Column="2" Margin="0,0,8,0"
-                  Theme="{StaticResource OutlinedButtonTheme}"
-                  Command="{Binding OpenOutputFolderCommand}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource FolderIcon}" Width="15" Height="15"/>
-              <TextBlock Text="{loc:Tr OpenOutputFolder}" VerticalAlignment="Center"/>
-            </StackPanel>
-          </Button>
-          <Button Grid.Column="3"
-                  Theme="{StaticResource PrimaryButtonTheme}"
-                  Command="{Binding EncryptCommand}">
-            <StackPanel Orientation="Horizontal" Spacing="7">
-              <PathIcon Data="{StaticResource LockIcon}" Width="15" Height="15"/>
-              <TextBlock Text="{loc:Tr EncryptNow}" VerticalAlignment="Center"/>
-            </StackPanel>
-          </Button>
-          <TextBlock Grid.Row="1" Grid.ColumnSpan="4"
-                     Text="{Binding StatusMessage}"
-                     IsVisible="{Binding HasStatusMessage}"
-                     Margin="0,10,0,0"
-                     TextWrapping="Wrap"/>
-        </Grid>
-      </Border>
     </StackPanel>
   </ScrollViewer>
 
-  <Border Grid.Row="1"
+  <!-- Output preview and main action: always in view -->
+  <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}"
+          BorderBrush="{DynamicResource BorderBrush}"
+          BorderThickness="0,1,0,0" Padding="24,12">
+    <Grid ColumnDefinitions="*,Auto,Auto,Auto"
+          RowDefinitions="Auto,Auto">
+      <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+        <TextBlock Text="{Binding ReadinessHint}" TextWrapping="Wrap"
+                   IsVisible="{Binding HasReadinessHint}" FontSize="12"
+                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+        <TextBlock Text="{loc:Tr EstimatedOutput}" FontSize="12"
+                   IsVisible="{Binding HasSourceInfo}"
+                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+        <TextBlock Text="{Binding EstimatedOutputName}"
+                   FontWeight="SemiBold"
+                   IsVisible="{Binding HasSourceInfo}"
+                   TextTrimming="CharacterEllipsis"
+                   ToolTip.Tip="{Binding EstimatedOutputName}"/>
+      </StackPanel>
+      <Button Grid.Column="1" Margin="12,0,8,0"
+              Theme="{StaticResource OutlinedButtonTheme}"
+              IsEnabled="{Binding !IsEncrypting}"
+              Command="{Binding ResetCommand}" AutomationProperties.Name="{loc:Tr Reset}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Data="{StaticResource RefreshIcon}" Width="15" Height="15"/>
+          <TextBlock Text="{loc:Tr Reset}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+      <Button Grid.Column="2" Margin="0,0,8,0"
+              Theme="{StaticResource OutlinedButtonTheme}"
+              Command="{Binding OpenOutputFolderCommand}" AutomationProperties.Name="{loc:Tr OpenOutputFolder}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Data="{StaticResource FolderIcon}" Width="15" Height="15"/>
+          <TextBlock Text="{loc:Tr OpenOutputFolder}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+      <Button Grid.Column="3"
+              Theme="{StaticResource PrimaryButtonTheme}"
+              IsEnabled="{Binding CanEncrypt}"
+              Command="{Binding EncryptCommand}" AutomationProperties.Name="{loc:Tr EncryptNow}">
+        <StackPanel Orientation="Horizontal" Spacing="7">
+          <PathIcon Data="{StaticResource LockIcon}" Width="15" Height="15"/>
+          <TextBlock Text="{loc:Tr EncryptNow}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+      <TextBlock Grid.Row="1" Grid.ColumnSpan="4"
+                 Classes="status success"
+                 Classes.error="{Binding HasError}"
+                 Text="{Binding StatusMessage}"
+                 IsVisible="{Binding HasStatusMessage}"
+                 Margin="0,10,0,0"
+                 TextWrapping="Wrap"/>
+    </Grid>
+  </Border>
+
+  <Border Grid.Row="2"
           IsVisible="{Binding IsStatusBarVisible}"
           Background="{DynamicResource SurfaceBrush}"
           BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
@@ -259,10 +351,10 @@
                    FontSize="12" FontWeight="SemiBold"
                    Foreground="{DynamicResource PrimaryTextBrush}"/>
         <TextBlock Text="{Binding StatusDetails}"
-                   FontSize="11"
+                   FontSize="12"
                    Foreground="{DynamicResource SecondaryTextBrush}"/>
         <TextBlock Text="{Binding StatusTiming}"
-                   FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                   FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
       </StackPanel>
 
       <Grid Grid.Column="1"
@@ -274,17 +366,19 @@
                    Margin="16,0"
                    Text="{Binding StatusCurrentFile}"
                    ToolTip.Tip="{Binding StatusCurrentFilePath}"
-                   FontSize="11"
+                   FontSize="12"
                    Foreground="{DynamicResource TertiaryTextBrush}"
                    TextTrimming="CharacterEllipsis"/>
 
         <ProgressBar Grid.Column="0" Grid.Row="1"
                      Height="8" VerticalAlignment="Center" Margin="16,0"
                      Minimum="0" Maximum="1" Value="{Binding StatusProgress}"
-                     CornerRadius="4"/>
+                     IsVisible="{Binding IsStatusProgressVisible}"
+                     CornerRadius="4" AutomationProperties.Name="{loc:Tr Progress}"/>
 
         <TextBlock Grid.Column="1" Grid.Row="1"
                    VerticalAlignment="Center" HorizontalAlignment="Center"
+                   IsVisible="{Binding IsStatusProgressVisible}"
                    Text="{Binding StatusProgressPercent, StringFormat={}{0}%}"
                    FontSize="12" FontWeight="SemiBold"
                    Foreground="{DynamicResource TertiaryTextBrush}"/>
@@ -292,7 +386,7 @@
         <Button Grid.Column="2" Grid.Row="1" VerticalAlignment="Center"
                 Theme="{StaticResource CancelButtonTheme}"
                 Command="{Binding CloseStatusCommand}"
-                ToolTip.Tip="{loc:Tr CancelEncryptionTooltip}">
+                ToolTip.Tip="{loc:Tr CancelEncryptionTooltip}" AutomationProperties.Name="{loc:Tr CancelEncryptionTooltip}">
           <PathIcon Data="{StaticResource CancelCircleIcon}" Width="18" Height="18"/>
         </Button>
       </Grid>

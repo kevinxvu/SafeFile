@@ -69,13 +69,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private string _defaultDecryptOutputPath = "";
 
     // ── UI state ──────────────────────────────────────────────────────────────
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusForeground))]
-    private bool _hasError;
+    [ObservableProperty] private bool _hasError;
 
     [ObservableProperty] private string _statusMessage = "";
-
-    public string StatusForeground => HasError ? "#DC2626" : "#16A34A";
 
     // ── Radio-button helpers: CPU priority ────────────────────────────────────
     public bool IsCpuLow    { get => CpuPriority == "Low";    set { if (value) CpuPriority = "Low"; } }

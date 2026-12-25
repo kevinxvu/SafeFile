@@ -10,12 +10,173 @@
     </Application.DataTemplates>
 
     <Application.Styles>
-        <FluentTheme />
+        <!-- A fixed accent: without it Fluent controls follow the Windows accent color. -->
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <ColorPaletteResources x:Key="Light" Accent="#2563EB" RegionColor="#F4F6F8"/>
+                <ColorPaletteResources x:Key="Dark" Accent="#3B82F6" RegionColor="#0F172A"/>
+            </FluentTheme.Palettes>
+        </FluentTheme>
         <Style Selector="Window">
             <Setter Property="FontSize" Value="13"/>
         </Style>
         <Style Selector="ProgressBar">
             <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <!-- Result and state text; the color follows the theme. -->
+        <Style Selector="TextBlock.status">
+            <Setter Property="Foreground" Value="{DynamicResource TertiaryTextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.status.active">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.status.success">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.status.warning">
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.status.error">
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
+        </Style>
+        <!-- Inputs: one height and corner radius, icons inside, and a ring on focus. -->
+        <Style Selector="TextBox">
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style Selector="TextBox[IsReadOnly=True]">
+            <Setter Property="Background" Value="{DynamicResource SubtleSurfaceBrush}"/>
+        </Style>
+        <!-- The ring is drawn outside the box. -->
+        <Style Selector="TextBox:focus, TextBox:focus /template/ DataValidationErrors">
+            <Setter Property="ClipToBounds" Value="False"/>
+        </Style>
+        <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+            <Setter Property="BoxShadow" Value="{DynamicResource InputFocusRing}"/>
+        </Style>
+        <Style Selector="PathIcon.input-icon">
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="Margin" Value="12,0,0,0"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Padding" Value="12,0,0,0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style Selector="NumericUpDown">
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <!-- The property match raises the priority above the read-only style. -->
+        <Style Selector="NumericUpDown /template/ TextBox[IsVisible=True]">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Padding" Value="4,0"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <!-- The whole box shows the focus, not the number inside it. -->
+        <Style Selector="NumericUpDown /template/ TextBox:focus /template/ Border#PART_BorderElement">
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="BoxShadow" Value="none"/>
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="NumericUpDown /template/ TextBox:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="NumericUpDown /template/ TextBox[IsReadOnly=True]">
+            <Setter Property="CaretBrush" Value="Transparent"/>
+            <Setter Property="SelectionBrush" Value="Transparent"/>
+            <Setter Property="SelectionForegroundBrush" Value="{DynamicResource PrimaryTextBrush}"/>
+        </Style>
+        <Style Selector="NumericUpDown:focus-within, NumericUpDown:focus-within /template/ DataValidationErrors, ButtonSpinner:focus-within">
+            <Setter Property="ClipToBounds" Value="False"/>
+        </Style>
+        <Style Selector="ButtonSpinner:focus-within /template/ Border#PART_Frame">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BoxShadow" Value="{DynamicResource InputFocusRing}"/>
+        </Style>
+        <!-- Fluent's spin buttons cover the rounded border with square corners. -->
+        <Style Selector="ButtonSpinner">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <!-- Styles, not local values, so that focus can change the border. -->
+                    <Border x:Name="PART_Frame"
+                            Background="{TemplateBinding Background}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <RepeatButton x:Name="PART_DecreaseButton"
+                                          Theme="{StaticResource InputButtonTheme}"
+                                          Margin="4,0,0,0" IsTabStop="False"
+                                          AutomationProperties.Name="−">
+                                <PathIcon Data="M5 11h14v2H5z" Width="12" Height="2"/>
+                            </RepeatButton>
+                            <ContentPresenter x:Name="PART_ContentPresenter" Grid.Column="1"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              HorizontalContentAlignment="Stretch"
+                                              VerticalContentAlignment="Stretch"/>
+                            <RepeatButton x:Name="PART_IncreaseButton" Grid.Column="2"
+                                          Theme="{StaticResource InputButtonTheme}"
+                                          IsTabStop="False"
+                                          AutomationProperties.Name="+">
+                                <PathIcon Data="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" Width="12" Height="12"/>
+                            </RepeatButton>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ButtonSpinner /template/ Border#PART_Frame">
+            <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrush}"/>
+        </Style>
+        <!-- :empty raises the priority above the template's own opacity. -->
+        <Style Selector="TextBox:empty /template/ TextBlock#PART_Placeholder">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BoxShadow" Value="{DynamicResource CardShadow}"/>
+        </Style>
+        <Style Selector="TextBlock.group-title">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+        </Style>
+        <Style Selector="ProgressBar.strength.weak">
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
+        </Style>
+        <Style Selector="ProgressBar.strength.medium">
+            <Setter Property="Foreground" Value="{DynamicResource OrangeBrush}"/>
+        </Style>
+        <Style Selector="ProgressBar.strength.strong">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+        </Style>
+        <Style Selector="Border.source-drop-zone">
+            <Setter Property="Background" Value="{DynamicResource SubtleSurfaceBrush}"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <!-- A Border cannot draw dashes, so the outline is a rectangle on top. -->
+        <Style Selector="Rectangle.drop-outline">
+            <Setter Property="Stroke" Value="{DynamicResource TextControlBorderBrush}"/>
+            <Setter Property="StrokeThickness" Value="1.5"/>
+            <Setter Property="StrokeDashArray" Value="4,3"/>
+            <Setter Property="RadiusX" Value="8"/>
+            <Setter Property="RadiusY" Value="8"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+        <Style Selector="Border.source-drop-zone.drag-active">
+            <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}"/>
+        </Style>
+        <Style Selector="Border.source-drop-zone.drag-active Rectangle.drop-outline">
+            <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
         </Style>
     </Application.Styles>
 
@@ -23,6 +184,10 @@
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
+                    <BoxShadows x:Key="CardShadow">0 1 3 0 #140F172A</BoxShadows>
+                    <BoxShadows x:Key="InputFocusRing">0 0 0 3 #402563EB</BoxShadows>
+                    <!-- The ring marks focus; a thicker border would move the text. -->
+                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
                     <SolidColorBrush x:Key="AppBackgroundBrush">#F4F6F8</SolidColorBrush>
                     <SolidColorBrush x:Key="ShellHeaderBrush">#F8FAFC</SolidColorBrush>
                     <SolidColorBrush x:Key="SurfaceBrush">#FFFFFF</SolidColorBrush>
@@ -45,7 +210,7 @@
                     <SolidColorBrush x:Key="OnAccentBrush">#FFFFFF</SolidColorBrush>
                     <SolidColorBrush x:Key="DropZoneBrush">#F5F5F5</SolidColorBrush>
                     <SolidColorBrush x:Key="DropZoneBorderBrush">#BDBDBD</SolidColorBrush>
-                    <SolidColorBrush x:Key="SuccessBrush">#16A34A</SolidColorBrush>
+                    <SolidColorBrush x:Key="SuccessBrush">#15803D</SolidColorBrush>
                     <SolidColorBrush x:Key="ErrorBrush">#B91C1C</SolidColorBrush>
                     <SolidColorBrush x:Key="ErrorSubtleBrush">#FEF2F2</SolidColorBrush>
                     <SolidColorBrush x:Key="WarningBrush">#92400E</SolidColorBrush>
@@ -53,8 +218,27 @@
                     <SolidColorBrush x:Key="SuccessSubtleBrush">#ECFDF5</SolidColorBrush>
                     <SolidColorBrush x:Key="OrangeBrush">#EA580C</SolidColorBrush>
                     <SolidColorBrush x:Key="OrangeSubtleBrush">#FFF7ED</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextControlBorderBrush">#8A94A3</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver">#6B7280</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextControlBackground">#FFFFFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver">#FFFFFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextControlBackgroundFocused">#FFFFFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextControlPlaceholderForeground">#6B7280</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver">#6B7280</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused">#6B7280</SolidColorBrush>
+                    <SolidColorBrush x:Key="ComboBoxBorderBrush">#8A94A3</SolidColorBrush>
+                    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver">#6B7280</SolidColorBrush>
+                    <SolidColorBrush x:Key="ComboBoxBackground">#FFFFFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked">#8A94A3</SolidColorBrush>
+                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUncheckedPointerOver">#6B7280</SolidColorBrush>
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseStroke">#8A94A3</SolidColorBrush>
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseStrokePointerOver">#6B7280</SolidColorBrush>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
+                    <BoxShadows x:Key="CardShadow">0 1 3 0 #40000000</BoxShadows>
+                    <BoxShadows x:Key="InputFocusRing">0 0 0 3 #5960A5FA</BoxShadows>
+                    <!-- The ring marks focus; a thicker border would move the text. -->
+                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
                     <SolidColorBrush x:Key="AppBackgroundBrush">#0F172A</SolidColorBrush>
                     <SolidColorBrush x:Key="ShellHeaderBrush">#111827</SolidColorBrush>
                     <SolidColorBrush x:Key="SurfaceBrush">#182235</SolidColorBrush>
@@ -85,6 +269,21 @@
                     <SolidColorBrush x:Key="SuccessSubtleBrush">#052E24</SolidColorBrush>
                     <SolidColorBrush x:Key="OrangeBrush">#FB923C</SolidColorBrush>
                     <SolidColorBrush x:Key="OrangeSubtleBrush">#431407</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextControlBorderBrush">#64748B</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver">#94A3B8</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextControlBackground">#111C2E</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver">#111C2E</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextControlBackgroundFocused">#111C2E</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextControlPlaceholderForeground">#94A3B8</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver">#94A3B8</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused">#94A3B8</SolidColorBrush>
+                    <SolidColorBrush x:Key="ComboBoxBorderBrush">#64748B</SolidColorBrush>
+                    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver">#94A3B8</SolidColorBrush>
+                    <SolidColorBrush x:Key="ComboBoxBackground">#111C2E</SolidColorBrush>
+                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked">#64748B</SolidColorBrush>
+                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUncheckedPointerOver">#94A3B8</SolidColorBrush>
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseStroke">#64748B</SolidColorBrush>
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseStrokePointerOver">#94A3B8</SolidColorBrush>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
@@ -94,12 +293,20 @@
             <StreamGeometry x:Key="HistoryIcon">M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z</StreamGeometry>
             <StreamGeometry x:Key="ToolsIcon">M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9C10.1 1 7.1.6 4.7 1.7l4.3 4.3-3 3-4.4-4.3C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z</StreamGeometry>
             <StreamGeometry x:Key="SettingsIcon">M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.22-.07.47.12.61l2.03 1.58c-.05.3-.07.63-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z</StreamGeometry>
-            <StreamGeometry x:Key="SearchIcon">M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z</StreamGeometry>
             <StreamGeometry x:Key="RefreshIcon">M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z</StreamGeometry>
             <StreamGeometry x:Key="FolderIcon">M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z</StreamGeometry>
             <StreamGeometry x:Key="GlobeIcon">M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z</StreamGeometry>
             <StreamGeometry x:Key="EyeIcon">M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5C21.27 7.61 17 4.5 12 4.5zm0 12.5c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z</StreamGeometry>
             <StreamGeometry x:Key="CancelCircleIcon">M12 2C6.47 2 2 6.47 2 12s4.47 10 10 10 10-4.47 10-10S17.53 2 12 2zm5 13.59L15.59 17 12 13.41 8.41 17 7 15.59 10.59 12 7 8.41 8.41 7 12 10.59 15.59 7 17 8.41 13.41 12 17 15.59z</StreamGeometry>
+
+            <StreamGeometry x:Key="EyeOffIcon">M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z</StreamGeometry>
+            <StreamGeometry x:Key="CloseIcon">M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z</StreamGeometry>
+            <StreamGeometry x:Key="WarningIcon">M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z</StreamGeometry>
+            <StreamGeometry x:Key="SearchIcon">M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z</StreamGeometry>
+            <StreamGeometry x:Key="InfoIcon">M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z</StreamGeometry>
+            <StreamGeometry x:Key="DownloadIcon">M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z</StreamGeometry>
+            <StreamGeometry x:Key="KeyIcon">M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z</StreamGeometry>
+            <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
 
             <!-- ── Cancel (circle ✕) button ────────────────────────────────── -->
             <ControlTheme x:Key="CancelButtonTheme" TargetType="Button">
@@ -143,6 +350,39 @@
             </ControlTheme>
 
             <!-- ── Outlined button (border, transparent bg) ───────────────────── -->
+            <!-- ── Icon button inside an input ──────────────────────── -->
+            <ControlTheme x:Key="InputButtonTheme" TargetType="Button">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                <Setter Property="CornerRadius" Value="6"/>
+                <Setter Property="Width" Value="32"/>
+                <Setter Property="Height" Value="30"/>
+                <Setter Property="Margin" Value="0,0,4,0"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border Background="{TemplateBinding Background}"
+                                CornerRadius="{TemplateBinding CornerRadius}">
+                            <ContentPresenter Content="{TemplateBinding Content}"
+                                              Foreground="{TemplateBinding Foreground}"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+                <Style Selector="^:pointerover">
+                    <Setter Property="Background" Value="{DynamicResource HoverSurfaceBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                </Style>
+                <Style Selector="^:pressed">
+                    <Setter Property="Background" Value="{DynamicResource PressedSurfaceBrush}"/>
+                </Style>
+                <Style Selector="^:disabled">
+                    <Setter Property="Opacity" Value="0.4"/>
+                </Style>
+            </ControlTheme>
+
             <ControlTheme x:Key="OutlinedButtonTheme" TargetType="Button">
                 <Setter Property="Background"                 Value="Transparent"/>
                 <Setter Property="Foreground"                 Value="{DynamicResource TertiaryTextBrush}"/>

@@ -32,31 +32,43 @@
       <TabControl>
         <TabItem Header="{loc:Tr ToolsEncryptTextTab}">
           <StackPanel Spacing="16" Margin="0,14,0,0" IsEnabled="{Binding !IsEncryptingText}">
-            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16">
+            <Border Classes="card" Padding="16">
               <StackPanel Spacing="8">
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Spacing="2">
                     <TextBlock Text="{loc:Tr ToolsTextToEncrypt}" FontSize="15" FontWeight="SemiBold"/>
-                    <TextBlock Text="{loc:Tr ToolsTextLimitHint}" FontSize="11"
+                    <TextBlock Text="{loc:Tr ToolsTextLimitHint}" FontSize="12"
                                Foreground="{DynamicResource SecondaryTextBrush}"/>
                   </StackPanel>
                   <TextBlock Grid.Column="1" Text="{Binding EncryptCharacterCount}"
-                             VerticalAlignment="Bottom" FontSize="11"
+                             VerticalAlignment="Bottom" FontSize="12"
                              Foreground="{DynamicResource SecondaryTextBrush}"/>
                 </Grid>
                 <TextBox Classes="tool-editor" Text="{Binding EncryptInput}"
-                         MaxLength="1000000" PlaceholderText="{loc:Tr ToolsEnterText}"/>
+                         MaxLength="1000000" PlaceholderText="{loc:Tr ToolsEnterText}" AutomationProperties.Name="{loc:Tr ToolsTextToEncrypt}"/>
                 <TextBlock Text="{loc:Tr Password}" FontWeight="Medium"/>
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBox Text="{Binding EncryptPassword}"
                            PasswordChar="{Binding EncryptPasswordChar}"
-                           PlaceholderText="{loc:Tr ToolsEnterPassword}"/>
-                  <Button Grid.Column="1" Margin="6,0,0,0" Width="38" Padding="8"
-                          Theme="{StaticResource OutlinedButtonTheme}"
-                          Command="{Binding ToggleEncryptPasswordCommand}"
-                          ToolTip.Tip="{loc:Tr TogglePassword}">
-                    <PathIcon Data="{StaticResource EyeIcon}" Width="17" Height="17"/>
-                  </Button>
+                           PlaceholderText="{loc:Tr ToolsEnterPassword}" AutomationProperties.Name="{loc:Tr Password}">
+                    <TextBox.KeyBindings>
+                      <KeyBinding Gesture="Enter" Command="{Binding EncryptTextCommand}"/>
+                    </TextBox.KeyBindings>
+                    <TextBox.InnerLeftContent>
+                      <PathIcon Classes="input-icon" Data="{StaticResource LockIcon}"/>
+                    </TextBox.InnerLeftContent>
+                    <TextBox.InnerRightContent>
+                      <Button Theme="{StaticResource InputButtonTheme}"
+                              Command="{Binding ToggleEncryptPasswordCommand}"
+                              ToolTip.Tip="{loc:Tr TogglePassword}"
+                              AutomationProperties.Name="{loc:Tr TogglePassword}">
+                        <Panel>
+                          <PathIcon Data="{StaticResource EyeIcon}" Width="17" Height="17" IsVisible="{Binding !ShowEncryptPassword}"/>
+                          <PathIcon Data="{StaticResource EyeOffIcon}" Width="17" Height="17" IsVisible="{Binding ShowEncryptPassword}"/>
+                        </Panel>
+                      </Button>
+                    </TextBox.InnerRightContent>
+                  </TextBox>
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto,Auto">
                   <TextBlock Text="{Binding EncryptStatus}" VerticalAlignment="Center"
@@ -68,11 +80,11 @@
                 </Grid>
               </StackPanel>
             </Border>
-            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16"
+            <Border Classes="card" Padding="16"
                     IsVisible="{Binding HasEncryptResult}">
               <StackPanel Spacing="8">
                 <TextBlock Text="{loc:Tr ToolsEncryptedResult}" FontSize="15" FontWeight="SemiBold"/>
-                <TextBox Classes="tool-result" Text="{Binding EncryptResult}"/>
+                <TextBox Classes="tool-result" Text="{Binding EncryptResult}" AutomationProperties.Name="{loc:Tr ToolsEncryptedResult}"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                   <Button Theme="{StaticResource OutlinedButtonTheme}" Command="{Binding CopyEncryptResultCommand}"
                           Content="{loc:Tr ToolsCopy}"/>
@@ -86,26 +98,38 @@
 
         <TabItem Header="{loc:Tr ToolsDecryptTextTab}">
           <StackPanel Spacing="16" Margin="0,14,0,0" IsEnabled="{Binding !IsDecryptingText}">
-            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16">
+            <Border Classes="card" Padding="16">
               <StackPanel Spacing="8">
                 <StackPanel Spacing="2">
                   <TextBlock Text="{loc:Tr ToolsEncryptedInput}" FontSize="15" FontWeight="SemiBold"/>
-                  <TextBlock Text="{loc:Tr ToolsAutoDetectHint}" FontSize="11"
+                  <TextBlock Text="{loc:Tr ToolsAutoDetectHint}" FontSize="12"
                              Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
                 </StackPanel>
                 <TextBox Classes="tool-editor" Text="{Binding DecryptInput}"
-                         MaxLength="6000000" PlaceholderText="{loc:Tr ToolsEncryptedInputPlaceholder}"/>
+                         MaxLength="6000000" PlaceholderText="{loc:Tr ToolsEncryptedInputPlaceholder}" AutomationProperties.Name="{loc:Tr ToolsEncryptedInput}"/>
                 <TextBlock Text="{loc:Tr Password}" FontWeight="Medium"/>
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBox Text="{Binding DecryptPassword}"
                            PasswordChar="{Binding DecryptPasswordChar}"
-                           PlaceholderText="{loc:Tr ToolsEnterPassword}"/>
-                  <Button Grid.Column="1" Margin="6,0,0,0" Width="38" Padding="8"
-                          Theme="{StaticResource OutlinedButtonTheme}"
-                          Command="{Binding ToggleDecryptPasswordCommand}"
-                          ToolTip.Tip="{loc:Tr TogglePassword}">
-                    <PathIcon Data="{StaticResource EyeIcon}" Width="17" Height="17"/>
-                  </Button>
+                           PlaceholderText="{loc:Tr ToolsEnterPassword}" AutomationProperties.Name="{loc:Tr Password}">
+                    <TextBox.KeyBindings>
+                      <KeyBinding Gesture="Enter" Command="{Binding DecryptTextCommand}"/>
+                    </TextBox.KeyBindings>
+                    <TextBox.InnerLeftContent>
+                      <PathIcon Classes="input-icon" Data="{StaticResource LockIcon}"/>
+                    </TextBox.InnerLeftContent>
+                    <TextBox.InnerRightContent>
+                      <Button Theme="{StaticResource InputButtonTheme}"
+                              Command="{Binding ToggleDecryptPasswordCommand}"
+                              ToolTip.Tip="{loc:Tr TogglePassword}"
+                              AutomationProperties.Name="{loc:Tr TogglePassword}">
+                        <Panel>
+                          <PathIcon Data="{StaticResource EyeIcon}" Width="17" Height="17" IsVisible="{Binding !ShowDecryptPassword}"/>
+                          <PathIcon Data="{StaticResource EyeOffIcon}" Width="17" Height="17" IsVisible="{Binding ShowDecryptPassword}"/>
+                        </Panel>
+                      </Button>
+                    </TextBox.InnerRightContent>
+                  </TextBox>
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto,Auto">
                   <TextBlock Text="{Binding DecryptStatus}" VerticalAlignment="Center"
@@ -117,11 +141,11 @@
                 </Grid>
               </StackPanel>
             </Border>
-            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16"
+            <Border Classes="card" Padding="16"
                     IsVisible="{Binding HasDecryptResult}">
               <StackPanel Spacing="8">
                 <TextBlock Text="{loc:Tr ToolsDecryptedResult}" FontSize="15" FontWeight="SemiBold"/>
-                <TextBox Classes="tool-result" Text="{Binding DecryptResult}"/>
+                <TextBox Classes="tool-result" Text="{Binding DecryptResult}" AutomationProperties.Name="{loc:Tr ToolsDecryptedResult}"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                   <Button Theme="{StaticResource OutlinedButtonTheme}" Command="{Binding CopyDecryptResultCommand}"
                           Content="{loc:Tr ToolsCopy}"/>
@@ -133,48 +157,104 @@
           </StackPanel>
         </TabItem>
 
-        <TabItem Header="{loc:Tr ToolsSha256Tab}">
+        <TabItem Header="{loc:Tr ToolsHashTab}">
           <StackPanel Spacing="16" Margin="0,14,0,0">
-            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16">
+            <Border Classes="card" Padding="16">
               <StackPanel Spacing="8">
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Spacing="2">
-                    <TextBlock Text="{loc:Tr ToolsTextToHash}" FontSize="15" FontWeight="SemiBold"/>
-                    <TextBlock Text="{loc:Tr ToolsShaHint}" FontSize="11"
+                    <TextBlock Text="{loc:Tr ToolsContentToHash}" FontSize="15" FontWeight="SemiBold"/>
+                    <TextBlock Text="{loc:Tr ToolsHashHint}" FontSize="12"
                                Foreground="{DynamicResource SecondaryTextBrush}"/>
                   </StackPanel>
-                  <TextBlock Grid.Column="1" Text="{Binding ShaCharacterCount}"
-                             VerticalAlignment="Bottom" FontSize="11"
+                  <TextBlock Grid.Column="1" Text="{Binding HashCharacterCount}"
+                             IsVisible="{Binding HashFromText}"
+                             VerticalAlignment="Bottom" FontSize="12"
                              Foreground="{DynamicResource SecondaryTextBrush}"/>
                 </Grid>
-                <TextBox Classes="tool-editor" Text="{Binding ShaInput}" MaxLength="1000000"
-                         PlaceholderText="{loc:Tr ToolsEnterText}"/>
-                <StackPanel Orientation="Horizontal" Spacing="18">
-                  <TextBlock Text="{loc:Tr ToolsOutputFormat}" FontWeight="Medium" VerticalAlignment="Center"/>
-                  <RadioButton Content="HEX" IsChecked="{Binding ShaUseHex}" GroupName="ShaFormat"/>
-                  <RadioButton Content="Base64" IsChecked="{Binding ShaUseBase64}" GroupName="ShaFormat"/>
+                <StackPanel Orientation="Horizontal" Spacing="16" IsEnabled="{Binding !IsHashingFile}">
+                  <RadioButton Content="{loc:Tr ToolsHashText}" IsChecked="{Binding HashFromText}" GroupName="HashSource"/>
+                  <RadioButton Content="{loc:Tr File}" IsChecked="{Binding HashFromFile}" GroupName="HashSource"/>
                 </StackPanel>
+                <Border Classes="source-drop-zone" IsVisible="{Binding HashFromFile}"
+                        IsEnabled="{Binding !IsHashingFile}"
+                        DragDrop.AllowDrop="True"
+                        DragDrop.DragEnter="OnHashFileDragOver"
+                        DragDrop.DragOver="OnHashFileDragOver"
+                        DragDrop.DragLeave="OnHashFileDragLeave"
+                        DragDrop.Drop="OnHashFileDrop">
+                  <Panel>
+                    <Rectangle Classes="drop-outline"/>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="20,14">
+                      <TextBlock Text="{loc:Tr ToolsDropHashFile}" VerticalAlignment="Center"
+                                 TextWrapping="Wrap" IsVisible="{Binding !HasHashFile}"/>
+                      <StackPanel Spacing="3" VerticalAlignment="Center" IsVisible="{Binding HasHashFile}">
+                        <TextBlock Text="{Binding HashFileName}" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding HashFilePath}"/>
+                        <TextBlock Text="{Binding HashFileSize}" FontSize="12"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+                      </StackPanel>
+                      <Button Grid.Column="1" Theme="{StaticResource OutlinedButtonTheme}"
+                              VerticalAlignment="Center"
+                              Command="{Binding BrowseHashFileCommand}" Content="{loc:Tr SelectFile}"/>
+                    </Grid>
+                  </Panel>
+                </Border>
+                <TextBox Classes="tool-editor" Text="{Binding HashInput}" MaxLength="1000000"
+                         IsVisible="{Binding HashFromText}"
+                         PlaceholderText="{loc:Tr ToolsEnterText}" AutomationProperties.Name="{loc:Tr ToolsTextToHash}"/>
+                <WrapPanel ItemSpacing="32" LineSpacing="8" IsEnabled="{Binding !IsHashingFile}">
+                  <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock Text="{loc:Tr ToolsHashAlgorithm}" FontWeight="Medium" VerticalAlignment="Center"/>
+                    <ComboBox ItemsSource="{Binding HashAlgorithms}"
+                              SelectedItem="{Binding SelectedHashAlgorithm}"
+                              MinWidth="130"
+                              AutomationProperties.Name="{loc:Tr ToolsHashAlgorithm}"/>
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="16">
+                    <TextBlock Text="{loc:Tr ToolsOutputFormat}" FontWeight="Medium" VerticalAlignment="Center"/>
+                    <RadioButton Content="HEX" IsChecked="{Binding HashUseHex}" GroupName="HashFormat"/>
+                    <RadioButton Content="Base64" IsChecked="{Binding HashUseBase64}" GroupName="HashFormat"/>
+                  </StackPanel>
+                </WrapPanel>
+                <TextBlock Classes="status warning" Text="{loc:Tr ToolsLegacyHashHint}"
+                           FontSize="12" TextWrapping="Wrap"
+                           IsVisible="{Binding IsLegacyHash}"/>
                 <Grid ColumnDefinitions="*,Auto,Auto">
-                  <TextBlock Text="{Binding ShaStatus}" VerticalAlignment="Center"
+                  <TextBlock Text="{Binding HashStatus}" VerticalAlignment="Center"
                              Foreground="{DynamicResource SecondaryTextBrush}"/>
+                  <ProgressBar Value="{Binding HashProgress}" Maximum="1" Height="8" Margin="0,0,16,0"
+                               VerticalAlignment="Center" IsVisible="{Binding IsHashingFile}"
+                               AutomationProperties.Name="{loc:Tr Progress}"/>
                   <Button Grid.Column="1" Margin="0,0,8,0" Theme="{StaticResource OutlinedButtonTheme}"
-                          Command="{Binding ClearShaCommand}" Content="{loc:Tr ToolsClear}"/>
+                          IsVisible="{Binding IsHashingFile}"
+                          Command="{Binding CancelHashCommand}" Content="{loc:Tr CancelOperation}"/>
+                  <Button Grid.Column="1" Margin="0,0,8,0" Theme="{StaticResource OutlinedButtonTheme}"
+                          IsVisible="{Binding !IsHashingFile}"
+                          Command="{Binding ClearHashCommand}" Content="{loc:Tr ToolsClear}"/>
                   <Button Grid.Column="2" Theme="{StaticResource PrimaryButtonTheme}"
-                          Command="{Binding CalculateShaCommand}" Content="{loc:Tr ToolsCalculateSha}"/>
+                          Command="{Binding CalculateHashCommand}" IsEnabled="{Binding CanCalculateHash}" Content="{loc:Tr ToolsCalculateHash}"/>
                 </Grid>
               </StackPanel>
             </Border>
-            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16"
-                    IsVisible="{Binding HasShaResult}">
+            <Border Classes="card" Padding="16"
+                    IsVisible="{Binding HasHashResult}">
               <StackPanel Spacing="8">
-                <TextBlock Text="{loc:Tr ToolsShaResult}" FontSize="15" FontWeight="SemiBold"/>
-                <TextBox Text="{Binding ShaResult}" IsReadOnly="True"/>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                  <Button Theme="{StaticResource OutlinedButtonTheme}" Command="{Binding CopyShaResultCommand}"
-                          Content="{loc:Tr ToolsCopy}"/>
-                  <Button Theme="{StaticResource OutlinedButtonTheme}" Command="{Binding SaveShaResultCommand}"
-                          Content="{loc:Tr ToolsSaveToFile}"/>
-                </StackPanel>
+                <TextBlock Text="{loc:Tr ToolsHashResult}" FontSize="15" FontWeight="SemiBold"/>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <TextBox Text="{Binding HashResult}" IsReadOnly="True" FontFamily="Consolas" TextWrapping="Wrap" AutomationProperties.Name="{loc:Tr ToolsHashResult}"/>
+                  <Button Grid.Column="1" Height="40" VerticalAlignment="Top"
+                          Theme="{StaticResource OutlinedButtonTheme}"
+                          Command="{Binding CopyHashResultCommand}" Content="{loc:Tr ToolsCopy}"/>
+                </Grid>
+                <TextBlock Text="{loc:Tr ToolsExpectedHash}" Margin="0,4,0,0"/>
+                <TextBox Text="{Binding ExpectedHash}" FontFamily="Consolas"
+                         PlaceholderText="{loc:Tr ToolsExpectedHashHint}"
+                         AutomationProperties.Name="{loc:Tr ToolsExpectedHash}"/>
+                <TextBlock Classes="status" Classes.success="{Binding IsHashMatch}"
+                           Classes.error="{Binding IsHashMismatch}"
+                           Text="{Binding HashComparison}" FontWeight="SemiBold" TextWrapping="Wrap"
+                           IsVisible="{Binding HasHashComparison}"/>
               </StackPanel>
             </Border>
           </StackPanel>
@@ -182,20 +262,20 @@
 
         <TabItem Header="{loc:Tr ToolsPasswordGeneratorTab}">
           <StackPanel Spacing="16" Margin="0,14,0,0">
-            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16">
+            <Border Classes="card" Padding="16">
               <StackPanel Spacing="16">
                 <StackPanel Spacing="2">
                   <TextBlock Text="{loc:Tr ToolsPasswordGenerator}" FontSize="15" FontWeight="SemiBold"/>
-                  <TextBlock Text="{loc:Tr ToolsPasswordGeneratorHint}" FontSize="11"
+                  <TextBlock Text="{loc:Tr ToolsPasswordGeneratorHint}" FontSize="12"
                              Foreground="{DynamicResource SecondaryTextBrush}"/>
                 </StackPanel>
                 <Grid ColumnDefinitions="*,24,*">
                   <StackPanel Grid.Column="0" Spacing="8">
                     <TextBlock Text="{loc:Tr ToolsPasswordLength}" FontWeight="Medium"/>
                     <NumericUpDown Classes="no-direct-input" Value="{Binding PasswordLength}"
-                                   Minimum="4" Maximum="64" Increment="1" FormatString="0"/>
+                                   Minimum="4" Maximum="64" Increment="1" FormatString="0" AutomationProperties.Name="{loc:Tr ToolsPasswordLength}"/>
                     <Slider Value="{Binding PasswordLength}" Minimum="4" Maximum="64"
-                            TickFrequency="1" IsSnapToTickEnabled="True"/>
+                            TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="{loc:Tr ToolsPasswordLength}"/>
                   </StackPanel>
                   <StackPanel Grid.Column="2" Spacing="8">
                     <TextBlock Text="{loc:Tr ToolsCharacterGroups}" FontWeight="Medium"/>
@@ -218,12 +298,12 @@
                 </Grid>
               </StackPanel>
             </Border>
-            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16"
+            <Border Classes="card" Padding="16"
                     IsVisible="{Binding HasGeneratedPassword}">
               <StackPanel Spacing="8">
                 <TextBlock Text="{loc:Tr ToolsGeneratedPassword}" FontSize="15" FontWeight="SemiBold"/>
                 <Grid ColumnDefinitions="*,Auto">
-                  <TextBox Text="{Binding GeneratedPassword}" IsReadOnly="True" FontFamily="Consolas"/>
+                  <TextBox Text="{Binding GeneratedPassword}" IsReadOnly="True" FontFamily="Consolas" AutomationProperties.Name="{loc:Tr ToolsGeneratedPassword}"/>
                   <Button Grid.Column="1" Margin="8,0,0,0" Theme="{StaticResource OutlinedButtonTheme}"
                           Command="{Binding CopyGeneratedPasswordCommand}" Content="{loc:Tr ToolsCopy}"/>
                 </Grid>

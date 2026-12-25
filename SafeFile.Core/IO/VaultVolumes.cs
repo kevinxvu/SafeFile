@@ -111,14 +111,32 @@ public static class VaultVolumes
     }
 
     /// <summary>
+    /// The missing first parts (<c>x.safe.001</c>) of the vaults that have only later
+    /// parts in <paramref name="directory"/>. Subfolders are not searched, and parts
+    /// that are reparse points do not count.
+    /// </summary>
+    public static IReadOnlyList<string> FindMissingFirstParts(string directory) =>
+        new DirectoryInfo(directory).EnumerateFiles("*.safe.*")
+            .Where(file => (file.Attributes & FileAttributes.ReparsePoint) == 0)
+            .Select(file => TryParsePart(file.FullName, out var vaultPath, out _) ? PartPath(vaultPath, 1) : null)
+            .OfType<string>()
+            .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+            .Where(firstPart => !File.Exists(firstPart))
+            .ToList();
+
+    /// <summary>
     /// Looks at the parts of a vault without a password. A part is reported
     /// missing when a later one exists after a gap, or when the last part found
-    /// does not end with the final chunk.
+    /// does not end with the final chunk. When the first part itself is missing,
+    /// the result describes the later parts.
     /// </summary>
     public static VolumeSetInfo Inspect(string firstPartPath)
     {
-        var parts = FindParts(firstPartPath);
-        TryParsePart(firstPartPath, out var vaultPath, out _);
+        var firstPartMissing = TryParsePart(firstPartPath, out var vaultPath, out var number) &&
+            number == 1 && !File.Exists(firstPartPath);
+        var parts = firstPartMissing ? ExistingParts(vaultPath) : FindParts(firstPartPath);
+        if (parts.Count == 0)
+            throw new FileNotFoundException($"Source file not found: {firstPartPath}");
         long total = 0;
         DateTime lastWrite = DateTime.MinValue;
         foreach (var part in parts)
@@ -128,6 +146,9 @@ public static class VaultVolumes
             if (info.LastWriteTimeUtc > lastWrite)
                 lastWrite = info.LastWriteTimeUtc;
         }
+
+        if (firstPartMissing)
+            return new VolumeSetInfo(parts, total, lastWrite, firstPartPath);
 
         var next = PartPath(vaultPath, parts.Count + 1);
         string? missing = null;

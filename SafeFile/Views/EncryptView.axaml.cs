@@ -1,4 +1,3 @@
-using System.IO;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -46,17 +45,7 @@ public partial class EncryptView : UserControl
 
         if (DataContext is EncryptViewModel viewModel)
         {
-            var files = paths.Where(File.Exists).ToArray();
-            var folders = paths.Where(Directory.Exists).ToArray();
-            if (files.Length == paths.Length)
-                viewModel.SelectSourceFiles(files);
-            else if (folders.Length == 1 && paths.Length == 1)
-                viewModel.SelectSourceFolder(folders[0]);
-            else
-            {
-                e.DragEffects = DragDropEffects.None;
-                return;
-            }
+            viewModel.SelectSources(paths);
             viewModel.StatusMessage = "";
             viewModel.HasError = false;
             e.DragEffects = DragDropEffects.Copy;

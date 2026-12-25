@@ -27,7 +27,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
         Log.ForContext<DecryptViewModel>();
     private static readonly FilePickerFileType SafeFileType = new("SafeFile vault")
     {
-        Patterns = ["*.safe"]
+        Patterns = ["*.safe", "*.safe.001"]
     };
 
     private readonly IFilePickerService _filePicker;
@@ -77,6 +77,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
     private bool _showPassword;
 
     [ObservableProperty] private bool _overwriteExisting;
+    [ObservableProperty] private bool _deleteIncompleteOutput;
     [ObservableProperty] private bool _openFolderWhenDone = true;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsBusy))]
@@ -109,18 +110,33 @@ public sealed partial class DecryptViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasStatusMessage))]
     private string _statusMessage = "";
-    [ObservableProperty] private string _passwordCheckMessage = "";
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PasswordCheckForeground))]
-    private bool _isPasswordCheckError;
+    [NotifyPropertyChangedFor(nameof(HasPasswordCheckMessage))]
+    private string _passwordCheckMessage = "";
+    [ObservableProperty] private bool _isPasswordCheckError;
 
     public bool HasItems => Items.Count > 0;
     public bool IsBusy => IsDecrypting || IsScanning;
     public bool HasSelectedItem => SelectedItem is not null;
     public char PasswordChar => ShowPassword ? '\0' : '•';
     public string OutputPath => _settings.DefaultDecryptOutputPath;
-    public string PasswordCheckForeground =>
-        IsPasswordCheckError ? "#DC2626" : "#16A34A";
+    public bool CanDecrypt => !IsBusy && ValidateSelectionAndPassword(out _);
+
+    /// <summary>What is still missing before the main action can run; empty when ready.</summary>
+    public string ReadinessHint
+    {
+        get
+        {
+            if (IsBusy)
+                return "";
+            return ValidateSelectionAndPassword(out var missing) ? "" : missing;
+        }
+    }
+    public bool HasReadinessHint => ReadinessHint.Length > 0;
+    /// <summary>The bar has nothing to show after a scan, when no work has started.</summary>
+    public bool IsStatusProgressVisible => IsBusy || StatusProgress > 0;
+    public bool IsStatusPercentVisible => IsStatusProgressVisible && !IsScanning;
+    public bool HasPasswordCheckMessage => !string.IsNullOrWhiteSpace(PasswordCheckMessage);
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
     public string SelectionSummary =>
         Items.Count == 0
@@ -161,7 +177,12 @@ public sealed partial class DecryptViewModel : ViewModelBase
             header.KdfParameters.MemorySizeKb / 1024)
         : "";
     public string DetailAlgorithm => SelectedItem is null ? "" : "AES-256-GCM";
-    public string DetailVaultSize => SelectedItem?.VaultSizeText ?? "";
+    public string DetailVaultSize => SelectedItem switch
+    {
+        null => "",
+        { HasParts: true } item => $"{item.VaultSizeText} \u2022 {item.PartsText}",
+        { } item => item.VaultSizeText
+    };
     public string DetailModifiedTime => SelectedItem?.LastModifiedUtc
         .ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "";
     public string DetailStatus => SelectedItem?.Status ?? "";
@@ -216,10 +237,26 @@ public sealed partial class DecryptViewModel : ViewModelBase
             _taskbarProgress.Begin();
         else
             _taskbarProgress.End();
+        NotifyReadiness();
     }
 
-    partial void OnStatusProgressChanged(double value) =>
+    partial void OnIsScanningChanged(bool value) => NotifyReadiness();
+
+    partial void OnStatusProgressChanged(double value)
+    {
         _taskbarProgress.Report(value);
+        OnPropertyChanged(nameof(IsStatusProgressVisible));
+        OnPropertyChanged(nameof(IsStatusPercentVisible));
+    }
+
+    private void NotifyReadiness()
+    {
+        OnPropertyChanged(nameof(CanDecrypt));
+        OnPropertyChanged(nameof(ReadinessHint));
+        OnPropertyChanged(nameof(HasReadinessHint));
+        OnPropertyChanged(nameof(IsStatusProgressVisible));
+        OnPropertyChanged(nameof(IsStatusPercentVisible));
+    }
 
     public void RefreshSettings()
     {
@@ -228,6 +265,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
 
         _settings = _settingsService.Load();
         OnPropertyChanged(nameof(OutputPath));
+        NotifyReadiness();
     }
 
     partial void OnPasswordChanged(string value)
@@ -370,6 +408,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
         StatusProgress = 0;
         StatusSpeed = "";
         StatusEta = "";
+        string[] orphanParts;
         var cts = new CancellationTokenSource();
         _activeCts = cts;
         var scanProgress = new Progress<SourceScanProgress>(value =>
@@ -408,8 +447,12 @@ public sealed partial class DecryptViewModel : ViewModelBase
                         vault.LastWriteTimeUtc,
                         vault.Header,
                         vault.InitialStatus,
-                        vault.InitialError,
-                        RemoveItem));
+                        vault.MissingPart is { } missingPart
+                            ? F("VaultPartMissing", Path.GetFileName(missingPart))
+                            : vault.InitialError,
+                        RemoveItem,
+                        vault.PartCount,
+                        vault.MissingPart is not null));
                     if (Items.Count == 1)
                         OnPropertyChanged(nameof(HasItems));
                 }
@@ -418,7 +461,15 @@ public sealed partial class DecryptViewModel : ViewModelBase
                     await Task.Yield();
             }
 
-            if (scanResult.Vaults.Count == 0 && !hadExistingItems)
+            // Selecting every part of a vault is fine: the first one stands for all.
+            orphanParts = scanResult.LaterParts
+                .Select(GetFirstPartPath)
+                .Distinct(_sourcePaths.Comparer)
+                .Where(firstPart => !_sourcePaths.Contains(firstPart))
+                .ToArray();
+
+            if (scanResult.Vaults.Count == 0 && !hadExistingItems &&
+                orphanParts.Length == 0)
                 throw new InvalidDataException(
                     L("NoSafeFilesFound"));
 
@@ -445,6 +496,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
             NotifySummaries();
             OnPropertyChanged(nameof(HasFolderSources));
             Logger.Warning("Decryption source scan cancelled");
+            return;
         }
         catch
         {
@@ -460,6 +512,37 @@ public sealed partial class DecryptViewModel : ViewModelBase
             _activeCts?.Dispose();
             _activeCts = null;
         }
+
+        if (orphanParts.Length > 0)
+        {
+            const int MaximumListed = 5;
+            var lines = orphanParts.Take(MaximumListed).Select(firstPart => F(
+                File.Exists(firstPart) ? "VaultFirstPartRequired" : "VaultPartMissing",
+                Path.GetFileName(firstPart)));
+            if (orphanParts.Length > MaximumListed)
+                lines = lines.Append("…");
+            await _errorDialog.ShowErrorAsync(
+                string.Join(Environment.NewLine, lines),
+                L("CannotAddDecryptData"));
+        }
+    }
+
+    /// <summary>
+    /// True for a vault (<c>x.safe</c>) or any part of one (<c>x.safe.002</c>).
+    /// </summary>
+    public static bool IsVaultOrPartPath(string path) =>
+        IsVaultPath(path) || VaultVolumes.TryParsePart(path, out _, out _);
+
+    /// <summary>True for <c>x.safe</c>, or the first part of a vault in parts.</summary>
+    private static bool IsVaultPath(string path) =>
+        string.Equals(Path.GetExtension(path), ".safe",
+            StringComparison.OrdinalIgnoreCase) ||
+        VaultVolumes.IsFirstPart(path);
+
+    private static string GetFirstPartPath(string partPath)
+    {
+        VaultVolumes.TryParsePart(partPath, out var vaultPath, out _);
+        return VaultVolumes.PartPath(vaultPath, 1);
     }
 
     private static SourceScanResult ScanSources(
@@ -472,6 +555,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
     {
         var folderRoots = new List<string>();
         var vaults = new List<ScannedVault>();
+        var laterParts = new List<string>();
         foreach (var fullPath in inputPaths)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -495,10 +579,15 @@ public sealed partial class DecryptViewModel : ViewModelBase
                 }
             }
             else if (File.Exists(fullPath) &&
-                     string.Equals(Path.GetExtension(fullPath), ".safe",
-                         StringComparison.OrdinalIgnoreCase) &&
+                     IsVaultOrPartPath(fullPath) &&
                      !IsExcluded(fullPath, excludedPaths))
             {
+                if (!IsVaultPath(fullPath))
+                {
+                    laterParts.Add(fullPath);
+                    continue;
+                }
+
                 vaults.Add(ReadVaultForQueue(
                     fullPath,
                     Path.GetDirectoryName(fullPath) ?? "",
@@ -509,7 +598,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
             }
         }
 
-        return new SourceScanResult(folderRoots, vaults);
+        return new SourceScanResult(folderRoots, vaults, laterParts);
     }
 
     private static IEnumerable<string> EnumerateVaultFiles(
@@ -518,12 +607,20 @@ public sealed partial class DecryptViewModel : ViewModelBase
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        foreach (var file in directory.EnumerateFiles("*.safe"))
+        foreach (var file in directory.EnumerateFiles("*.safe*"))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if ((file.Attributes & FileAttributes.ReparsePoint) == 0 &&
+            if (IsVaultPath(file.Name) &&
+                (file.Attributes & FileAttributes.ReparsePoint) == 0 &&
                 !IsExcluded(file.FullName, excludedPaths))
                 yield return file.FullName;
+        }
+
+        // Later parts without a .001 still make a row, so the vault is not skipped unseen.
+        foreach (var firstPart in VaultVolumes.FindMissingFirstParts(directory.FullName))
+        {
+            if (!IsExcluded(firstPart, excludedPaths))
+                yield return firstPart;
         }
 
         foreach (var child in directory.EnumerateDirectories())
@@ -559,11 +656,21 @@ public sealed partial class DecryptViewModel : ViewModelBase
         VaultHeader? header = null;
         var initialStatus = readyText;
         var initialError = "";
+        VolumeSetInfo? parts = null;
+        string? missingPart = null;
         try
         {
-            using var stream = File.Open(
-                sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            header = VaultHeader.ReadFrom(stream);
+            if (VaultVolumes.IsFirstPart(sourcePath))
+                parts = VaultVolumes.Inspect(sourcePath);
+            if (parts?.MissingPart != sourcePath)
+            {
+                using var stream = File.Open(
+                    sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                header = VaultHeader.ReadFrom(stream);
+            }
+            missingPart = parts?.MissingPart;
+            if (missingPart is not null)
+                initialStatus = invalidText;
         }
         catch (Exception ex)
         {
@@ -576,16 +683,19 @@ public sealed partial class DecryptViewModel : ViewModelBase
             sourcePath,
             sourceRoot,
             relativeDirectory,
-            fileInfo.Length,
-            fileInfo.LastWriteTimeUtc,
+            parts?.TotalLength ?? fileInfo.Length,
+            parts?.LastWriteTimeUtc ?? fileInfo.LastWriteTimeUtc,
             header,
             initialStatus,
-            initialError);
+            initialError,
+            parts?.Parts.Count ?? 0,
+            missingPart);
     }
 
     private sealed record SourceScanResult(
         IReadOnlyList<string> FolderRoots,
-        IReadOnlyList<ScannedVault> Vaults);
+        IReadOnlyList<ScannedVault> Vaults,
+        IReadOnlyList<string> LaterParts);
 
     private sealed record SourceScanProgress(
         string CurrentPath,
@@ -599,7 +709,9 @@ public sealed partial class DecryptViewModel : ViewModelBase
         DateTime LastWriteTimeUtc,
         VaultHeader? Header,
         string InitialStatus,
-        string InitialError);
+        string InitialError,
+        int PartCount,
+        string? MissingPart);
 
     private async Task CheckPasswordAsync()
     {
@@ -641,7 +753,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
                 StatusCurrentFile = item.VaultName;
                 StatusCurrentFilePath = item.SourcePath;
                 item.Status = L("Verifying");
-                item.StatusForeground = "#2563EB";
+                item.State = QueueItemState.Active;
                 item.ErrorMessage = "";
                 NotifySummaries();
 
@@ -657,7 +769,8 @@ public sealed partial class DecryptViewModel : ViewModelBase
                 failed > 0 ? F("FailureSuffix", failed) : "");
             IsPasswordCheckError = failed > 0;
             StatusAction = L("VerificationCompleted");
-            StatusDetails = PasswordCheckMessage;
+            // The result stands below the password; do not repeat it here.
+            StatusDetails = "";
             Logger.Information(
                 "Password verification completed: {VerifiedCount} verified, {FailedCount} failed",
                 verified,
@@ -699,7 +812,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
             item.OriginalFileName = metadata.OriginalFileName;
             item.HasVerifiedMetadata = true;
             item.Status = L("ReadyToDecrypt");
-            item.StatusForeground = "#16A34A";
+            item.State = QueueItemState.Success;
             item.ErrorMessage = "";
             return true;
         }
@@ -712,10 +825,8 @@ public sealed partial class DecryptViewModel : ViewModelBase
             item.OriginalFileName = "—";
             item.HasVerifiedMetadata = false;
             item.Status = L("VerificationFailed");
-            item.StatusForeground = "#DC2626";
-            item.ErrorMessage = ex is InvalidOperationException or CryptographicException
-                ? L("WrongPassword")
-                : ex.Message;
+            item.State = QueueItemState.Error;
+            item.ErrorMessage = GetFriendlyError(ex);
             Logger.Warning(
                 ex,
                 "Vault verification failed for {VaultPath}",
@@ -766,9 +877,9 @@ public sealed partial class DecryptViewModel : ViewModelBase
             item.Status = item.HasVerifiedMetadata
                 ? L("ReadyToDecrypt")
                 : L("Ready");
-            item.StatusForeground = item.HasVerifiedMetadata
-                ? "#16A34A"
-                : "#4B5563";
+            item.State = item.HasVerifiedMetadata
+                ? QueueItemState.Success
+                : QueueItemState.Neutral;
         }
         NotifySummaries();
         StatusDetails = ResultSummary;
@@ -777,10 +888,10 @@ public sealed partial class DecryptViewModel : ViewModelBase
         byte[]? passwordBytes = null;
         var success = 0;
         var failed = Items.Count(item => !item.IsValid);
-        var totalBytes = Items.Sum(item => TryGetLength(item.SourcePath));
+        var totalBytes = Items.Sum(item => item.VaultSizeBytes);
         var resolvedBytes = Items
             .Where(item => !item.IsValid)
-            .Sum(item => TryGetLength(item.SourcePath));
+            .Sum(item => item.VaultSizeBytes);
         var transferredBytes = 0L;
         var etaEstimator = new TransferMetricsEstimator();
         if (totalBytes > 0)
@@ -792,7 +903,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
             foreach (var invalidItem in Items.Where(item => !item.IsValid))
             {
                 invalidItem.Status = L("Failed");
-                invalidItem.StatusForeground = "#DC2626";
+                invalidItem.State = QueueItemState.Error;
             }
             var validItems = Items.Where(item => item.IsValid).ToArray();
             var completedItems = failed;
@@ -800,7 +911,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
             {
                 cts.Token.ThrowIfCancellationRequested();
                 var item = validItems[index];
-                var currentItemBytes = TryGetLength(item.SourcePath);
+                var currentItemBytes = item.VaultSizeBytes;
                 StatusCurrentFile = item.VaultName;
                 StatusCurrentFilePath = item.SourcePath;
 
@@ -825,7 +936,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
                 item.IsProcessing = true;
                 item.Progress = 0;
                 item.Status = L("Decrypting");
-                item.StatusForeground = "#2563EB";
+                item.State = QueueItemState.Active;
                 item.ErrorMessage = "";
                 NotifySummaries();
                 StatusDetails = ResultSummary;
@@ -857,7 +968,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
                         }));
                     item.Progress = 1;
                     item.Status = L("Succeeded");
-                    item.StatusForeground = "#16A34A";
+                    item.State = QueueItemState.Success;
                     success++;
                     itemSucceeded = true;
                     Logger.Information(
@@ -868,7 +979,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
                 {
                     itemCancelled = true;
                     item.Status = L("Cancelled");
-                    item.StatusForeground = "#6B7280";
+                    item.State = QueueItemState.Neutral;
                     Logger.Warning(
                         "Vault decryption cancelled: {VaultPath}",
                         item.SourcePath);
@@ -877,7 +988,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
                 catch (Exception ex)
                 {
                     item.Status = L("Failed");
-                    item.StatusForeground = "#DC2626";
+                    item.State = QueueItemState.Error;
                     item.ErrorMessage = GetFriendlyError(ex);
                     failed++;
                     Logger.Error(
@@ -979,7 +1090,10 @@ public sealed partial class DecryptViewModel : ViewModelBase
             _settings.MaxThreads,
             progress,
             _settings,
-            logger: _fileEncryptorLogger);
+            logger: _fileEncryptorLogger)
+        {
+            DeleteIncompleteDecryptionOutput = DeleteIncompleteOutput
+        };
         switch (mode)
         {
             case VaultMode.File:
@@ -1096,6 +1210,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
         Password = "";
         ShowPassword = false;
         OverwriteExisting = false;
+        DeleteIncompleteOutput = false;
         OpenFolderWhenDone = true;
         PasswordCheckMessage = "";
         IsPasswordCheckError = false;
@@ -1189,6 +1304,7 @@ public sealed partial class DecryptViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasItems));
         OnPropertyChanged(nameof(SelectionSummary));
         OnPropertyChanged(nameof(ResultSummary));
+        NotifyReadiness();
     }
 
     private void SetQueueLocked(bool isLocked)
@@ -1223,22 +1339,13 @@ public sealed partial class DecryptViewModel : ViewModelBase
         return relative == "." ? "" : relative;
     }
 
-    private static long TryGetLength(string path)
+    private static string GetFriendlyError(Exception ex) => ex switch
     {
-        try
-        {
-            return new FileInfo(path).Length;
-        }
-        catch
-        {
-            return 0;
-        }
-    }
-
-    private static string GetFriendlyError(Exception ex) =>
-        ex is InvalidOperationException or CryptographicException
-            ? L("WrongPassword")
-            : ex.Message;
+        InvalidOperationException or CryptographicException => L("WrongPassword"),
+        MissingVolumeException missing => F(
+            "VaultPartMissing", Path.GetFileName(missing.MissingPartPath)),
+        _ => ex.Message
+    };
 
     private static string FormatBytes(long bytes)
     {

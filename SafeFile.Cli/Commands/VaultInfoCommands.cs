@@ -90,9 +90,12 @@ internal static class VaultInfoCommands
                 string? originalName = null;
                 string? algorithm = null;
                 bool? passwordOk = null;
-                MappedError? error = vault.Header is null
-                    ? new MappedError("invalid_vault", ExitCodes.Failure, vault.HeaderError ?? "Invalid vault header.")
-                    : null;
+                MappedError? error = vault.IsFirstVolumeMissing
+                    ? new MappedError("missing_volume", ExitCodes.Failure,
+                        $"A part of the vault is missing: {Path.GetFileName(vault.Path)}")
+                    : vault.Header is null
+                        ? new MappedError("invalid_vault", ExitCodes.Failure, vault.HeaderError ?? "Invalid vault header.")
+                        : null;
 
                 if (error is null && passwordBytes is not null)
                 {

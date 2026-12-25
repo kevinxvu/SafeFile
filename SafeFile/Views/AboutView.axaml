@@ -10,7 +10,7 @@
                 HorizontalAlignment="Stretch">
 
       <!-- Product identity -->
-      <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="10" Padding="24">
+      <Border Classes="card" Padding="24">
         <Grid ColumnDefinitions="Auto,20,*,Auto">
           <Image Source="/Assets/logo.ico" Width="72" Height="72"
                  Stretch="Uniform" HorizontalAlignment="Center"
@@ -23,12 +23,12 @@
               <Border Background="{DynamicResource AccentSubtleBrush}" CornerRadius="12" Padding="9,3"
                       VerticalAlignment="Center">
                 <TextBlock Text="{Binding VersionText}" Foreground="{DynamicResource AccentBrush}"
-                           FontSize="11" FontWeight="SemiBold"/>
+                           FontSize="12" FontWeight="SemiBold"/>
               </Border>
             </StackPanel>
             <TextBlock Text="{loc:Tr AboutTagline}" FontSize="14"
                        Foreground="{DynamicResource TertiaryTextBrush}" HorizontalAlignment="Left"/>
-            <TextBlock Text="{loc:Tr AboutDescription}" FontSize="11"
+            <TextBlock Text="{loc:Tr AboutDescription}" FontSize="12"
                        Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" MaxWidth="650"
                        HorizontalAlignment="Left"/>
           </StackPanel>
@@ -38,14 +38,14 @@
               <TextBlock Text="{loc:Tr CopySystemInfo}"/>
             </Button>
             <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource SuccessBrush}"
-                       FontSize="11" HorizontalAlignment="Center"/>
+                       FontSize="12" HorizontalAlignment="Center"/>
           </StackPanel>
         </Grid>
       </Border>
 
       <!-- Core promises -->
       <Grid ColumnDefinitions="*,12,*,12,*">
-        <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="18">
+        <Border Grid.Column="0" Classes="card" Padding="18">
           <StackPanel Spacing="8">
             <Border Width="36" Height="36" CornerRadius="8"
                     Background="{DynamicResource AccentSubtleBrush}"
@@ -56,23 +56,23 @@
             <TextBlock Text="{loc:Tr AuthenticatedEncryption}"
                        FontWeight="SemiBold"/>
             <TextBlock Text="{loc:Tr AuthenticatedEncryptionDescription}"
-                       FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
+                       FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
-        <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="18">
+        <Border Grid.Column="2" Classes="card" Padding="18">
           <StackPanel Spacing="8">
             <Border Width="36" Height="36" CornerRadius="8"
                     Background="{DynamicResource SuccessSubtleBrush}"
                     HorizontalAlignment="Left">
-              <TextBlock Text="⌁" FontSize="21" Foreground="{DynamicResource SuccessBrush}"
-                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <PathIcon Data="{StaticResource KeyIcon}" Width="19" Height="19"
+                        Foreground="{DynamicResource SuccessBrush}"/>
             </Border>
             <TextBlock Text="{loc:Tr StrongKeyDerivation}" FontWeight="SemiBold"/>
             <TextBlock Text="{loc:Tr StrongKeyDerivationDescription}"
-                       FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
+                       FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
-        <Border Grid.Column="4" Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="18">
+        <Border Grid.Column="4" Classes="card" Padding="18">
           <StackPanel Spacing="8">
             <Border Width="36" Height="36" CornerRadius="8"
                     Background="{DynamicResource OrangeSubtleBrush}"
@@ -82,14 +82,14 @@
             </Border>
             <TextBlock Text="{loc:Tr FlexibleWorkflows}" FontWeight="SemiBold"/>
             <TextBlock Text="{loc:Tr FlexibleWorkflowsDescription}"
-                       FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
+                       FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
       </Grid>
 
       <Grid ColumnDefinitions="*,12,*">
         <!-- Privacy and trust -->
-        <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="18">
+        <Border Grid.Column="0" Classes="card" Padding="18">
           <StackPanel Spacing="12">
             <TextBlock Text="{loc:Tr PrivacyAndSecurity}" FontSize="15"
                        FontWeight="SemiBold"/>
@@ -102,13 +102,13 @@
             </StackPanel>
             <Border Background="{DynamicResource WarningSubtleBrush}" CornerRadius="6" Padding="10">
               <TextBlock Text="{loc:Tr PasswordRecoveryWarning}"
-                         Foreground="{DynamicResource WarningBrush}" FontSize="11" TextWrapping="Wrap"/>
+                         Foreground="{DynamicResource WarningBrush}" FontSize="12" TextWrapping="Wrap"/>
             </Border>
           </StackPanel>
         </Border>
 
         <!-- Runtime details -->
-        <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="18">
+        <Border Grid.Column="2" Classes="card" Padding="18">
           <StackPanel Spacing="12">
             <TextBlock Text="{loc:Tr TechnicalInformation}" FontSize="15"
                        FontWeight="SemiBold"/>
@@ -126,7 +126,7 @@
             </Grid>
             <Button Theme="{StaticResource OutlinedButtonTheme}"
                     HorizontalAlignment="Left"
-                    Command="{Binding OpenLogFolderCommand}">
+                    Command="{Binding OpenLogFolderCommand}" AutomationProperties.Name="{loc:Tr OpenLogFolder}">
               <StackPanel Orientation="Horizontal" Spacing="7">
                 <PathIcon Data="{StaticResource FolderIcon}" Width="15" Height="15"/>
                 <TextBlock Text="{loc:Tr OpenLogFolder}"/>
@@ -137,17 +137,17 @@
       </Grid>
 
       <!-- Legal footer -->
-      <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="16">
+      <Border Classes="card" Padding="16">
         <Grid ColumnDefinitions="*,Auto">
           <StackPanel Spacing="3">
             <TextBlock Text="{loc:Tr OpenSourceLicense}" FontWeight="SemiBold"/>
-            <TextBlock Text="{loc:Tr MitLicenseDescription}" FontSize="11"
+            <TextBlock Text="{loc:Tr MitLicenseDescription}" FontSize="12"
                        Foreground="{DynamicResource SecondaryTextBrush}"/>
           </StackPanel>
           <StackPanel Grid.Column="1" VerticalAlignment="Center">
             <TextBlock Text="© 2026 kevinxvu" FontWeight="Medium"
                        HorizontalAlignment="Right"/>
-            <TextBlock Text="{loc:Tr AllRightsNotice}" FontSize="11"
+            <TextBlock Text="{loc:Tr AllRightsNotice}" FontSize="12"
                        Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Right"/>
           </StackPanel>
         </Grid>

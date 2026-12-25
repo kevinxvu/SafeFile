@@ -6,6 +6,8 @@ using SafeFile.Core.Format;
 
 namespace SafeFile.ViewModels;
 
+public enum QueueItemState { Neutral, Active, Success, Error }
+
 public sealed partial class DecryptQueueItem : ObservableObject
 {
     private readonly Action<DecryptQueueItem> _remove;
@@ -18,19 +20,43 @@ public sealed partial class DecryptQueueItem : ObservableObject
     public string VaultSizeText { get; }
     public DateTime LastModifiedUtc { get; }
     public VaultHeader? Header { get; }
-    public bool IsValid => Header is not null;
+    /// <summary>Number of parts of a vault in parts (<c>x.safe.001</c>, ...); 0 for a single file.</summary>
+    public int PartCount { get; }
+    public bool HasParts => PartCount > 0;
+    public string PartsText { get; }
+    /// <summary>True when a part of the vault was not found, so it cannot be decrypted.</summary>
+    public bool IsMissingPart { get; }
+    public bool IsValid => Header is not null && !IsMissingPart;
 
     [ObservableProperty] private int _sequenceNumber;
     [ObservableProperty] private string _originalFileName = L("NotVerified");
     [ObservableProperty] private string _status = L("Ready");
-    [ObservableProperty] private string _statusForeground = "#4B5563";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsActive))]
+    [NotifyPropertyChangedFor(nameof(IsSuccess))]
+    [NotifyPropertyChangedFor(nameof(IsError))]
+    [NotifyPropertyChangedFor(nameof(IsNameLocked))]
+    private QueueItemState _state;
     [ObservableProperty] private string _errorMessage = "";
-    [ObservableProperty] private double _progress;
-    [ObservableProperty] private bool _hasVerifiedMetadata;
-    [ObservableProperty] private bool _isProcessing;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProgress))]
+    private double _progress;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNameLocked))]
+    private bool _hasVerifiedMetadata;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProgress))]
+    private bool _isProcessing;
     [ObservableProperty] private bool _isLocked;
 
+    /// <summary>True once decryption of this vault has started.</summary>
+    public bool HasProgress => IsProcessing || Progress > 0;
+    /// <summary>True while the original file name is unknown because no password opened it yet.</summary>
+    public bool IsNameLocked => IsValid && !HasVerifiedMetadata && !IsError;
     public string ProgressText => $"{Progress:P0}";
+    public bool IsActive => State == QueueItemState.Active;
+    public bool IsSuccess => State == QueueItemState.Success;
+    public bool IsError => State == QueueItemState.Error;
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
     public IRelayCommand RemoveCommand { get; }
 
@@ -44,7 +70,9 @@ public sealed partial class DecryptQueueItem : ObservableObject
         VaultHeader? header,
         string initialStatus,
         string initialError,
-        Action<DecryptQueueItem> remove)
+        Action<DecryptQueueItem> remove,
+        int partCount = 0,
+        bool isMissingPart = false)
     {
         SourcePath = sourcePath;
         VaultName = System.IO.Path.GetFileName(
@@ -55,10 +83,15 @@ public sealed partial class DecryptQueueItem : ObservableObject
         VaultSizeText = vaultSizeText;
         LastModifiedUtc = lastModifiedUtc;
         Header = header;
+        PartCount = partCount;
+        PartsText = partCount > 0
+            ? LocalizationService.Instance.Format("VaultPartCount", partCount)
+            : "";
+        IsMissingPart = isMissingPart;
         Status = initialStatus;
         ErrorMessage = initialError;
-        OriginalFileName = header is null ? "—" : L("NotVerified");
-        StatusForeground = header is null ? "#DC2626" : "#4B5563";
+        OriginalFileName = IsValid ? L("NotVerified") : "—";
+        State = IsValid ? QueueItemState.Neutral : QueueItemState.Error;
         _remove = remove;
         RemoveCommand = new RelayCommand(() => _remove(this));
     }
@@ -79,7 +112,7 @@ public sealed partial class DecryptQueueItem : ObservableObject
         ErrorMessage = "";
         Progress = 0;
         Status = L("Ready");
-        StatusForeground = "#4B5563";
+        State = QueueItemState.Neutral;
     }
 
     private static string L(string key) => LocalizationService.Instance.Get(key);

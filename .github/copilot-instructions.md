@@ -28,7 +28,7 @@
   format v1 fixes Argon2id at 64 MiB, 4 iterations, parallelism 2 and represents
   its binary `SFTX` payload as unprefixed Base64URL. Decrypt remains compatible
   with the legacy `SAFETEXT1.` prefix.
-- Text plaintext and SHA-256 input are limited to 1,000,000 .NET characters.
+- Text plaintext and hash input are limited to 1,000,000 .NET characters.
   Reject oversized encoded payloads and declared ciphertext lengths before
   expensive work or large attacker-controlled allocations.
 
@@ -54,8 +54,10 @@
   uncompressed bytes written. Throttle callbacks to 0.1% increments and report
   100% only after extraction completes.
 - `EncryptFolderPerFileAsync` / `DecryptFolderPerFileAsync`: one `VaultMode.PerFile` vault per regular file while preserving relative paths. AES, SHA-256, or MD5 protects each visible vault name; decrypt reads the header and restores the authenticated AES-encrypted name stored inside each vault.
-- A failed or cancelled decrypt must not delete files or directories from the
-  configured output folder. Preserve completed outputs and any partial output
+- By default a failed or cancelled decrypt must not delete files or directories
+  from the configured output folder. Only when the user opts in through
+  `DeleteIncompleteDecryptionOutput` may it delete the partial output it created
+  itself. Otherwise preserve completed outputs and any partial output
   produced before the failure so the UI can report each vault independently.
 - `PerFileProgress` reports the source path, per-file percentage, and a
   structured `PerFileResult`: `InProgress`, `Succeeded`,
@@ -113,11 +115,11 @@
   `AppSettings.MinPasswordLength`; Tools text and standalone-filename decryption
   require only a non-empty password for compatibility.
 
-## App-side folder-name protection
+## Folder-name protection
 
-- Implement folder-name protection in
-  `SafeFile/Services/FolderNameProtectionService`, outside production Core. It
-  may reuse Core's `TextCryptoService` to encrypt its manifest.
+- Folder-name protection lives in
+  `SafeFile.Core/Services/FolderNameProtectionService` and is shared by the
+  desktop app and the CLI. It uses `TextCryptoService` to encrypt its manifest.
 - Never rename the selected root. Change only descendant directory names;
   regular filenames and file contents remain untouched.
 - Store the SFTX-encrypted manifest as `.safefile-names` inside the selected
@@ -151,12 +153,42 @@
 
 ## Current Avalonia UI behavior
 
-- The main window opens centered at 1280×720.
-- The encryption view supports selecting or dropping one or more files, or one
-  folder. Multiple files are encrypted sequentially into independent `.safe`
-  vaults under the configured encrypted-output root; a failed file does not
-  prevent later selected files from being attempted. Do not accept a mixed
-  file-and-folder drop as one selection.
+- The main window opens centered at 1280×720 and can shrink to 960×600; every
+  page must stay usable at that size. On a smaller work area it opens fitted to
+  the screen.
+- Never hard-code a color in a view or view model: use the theme brushes. State
+  text uses the shared `status` text class with `active`, `success`, `warning`,
+  or `error`, bound to boolean view-model properties. Fluent controls take the
+  accent set in `App.axaml`, not the Windows accent.
+- Inputs share one style in `App.axaml`: 40 px high, 8 px corners, and a ring on
+  focus. Put an input's icon and its show/hide button inside it, through
+  `InnerLeftContent` and `InnerRightContent` with `InputButtonTheme`.
+- Cards use the `card` class, and option groups inside a card start with a
+  `group-title`. Use the icons in `App.axaml`, not emoji or text symbols.
+- A drop zone is centered with a primary button while it is empty. Once a source
+  is selected it becomes one row with outlined buttons, so that the main action
+  is the only primary button. Its dashed outline is a `drop-outline` rectangle.
+- Encrypt, Decrypt, and Folder Names pin their main action below the scrollable
+  content, and Decrypt pins its password there too. The main button is disabled while input is
+  missing, and `ReadinessHint` says what is missing.
+- Enter in a password box runs the main action. Ctrl+1–7 switch pages, Ctrl+O
+  picks files, and Ctrl+Shift+O picks a folder. Give every input and icon-only
+  button an `AutomationProperties.Name`.
+- The encryption view supports selecting or dropping files, folders, or both,
+  and **Add** extends the selection. Multiple files are encrypted sequentially
+  into independent `.safe` vaults under the configured encrypted-output root; a
+  failed file does not prevent later selected files from being attempted.
+- With two or more files selected, the user may instead put them in one named
+  vault (`EncryptBundleZipAsync`). Several items with a folder among them always
+  share one vault. Adding items keeps the excluded folders, so that nothing
+  excluded gets encrypted. The items must have different names, compared
+  without case. The name defaults to that of the first file's folder. With
+  encrypted file names the chosen method names the vault: hide the name box and
+  show the name of the decrypted folder instead.
+- Every mode except PerFile can write the vault in parts
+  (`FileEncryptor.VolumeSizeBytes`). Part sizes are fixed presets in
+  decimal units (2 GB is 2,000,000,000 bytes), each larger
+  than the biggest chunk size plus `VaultVolumes.Overhead`; off by default.
 - Multi-file encryption progress is weighted by the selected files' total byte
   size. The source summary shows the selection count; its filename and path
   tooltips list every selected item on numbered lines.
@@ -182,7 +214,8 @@
   user presses **Check password**.
 - The decryption view accepts one file, multiple `.safe` files, a folder, and
   drag-and-drop. Keep the picker/drop zone independent from the queue/detail
-  region so long metadata does not change the source-selection layout.
+  region so long metadata does not change the source-selection layout. The drop
+  zone becomes compact once the queue has vaults.
 - Scan decryption folders and parse vault headers off the Avalonia UI thread.
   Collect immutable scan results, then add queue rows on the UI thread in small
   batches and renumber only once. Use the same asynchronous path for exclusion
@@ -197,12 +230,15 @@
   panel, visually truncate the vault and authenticated original filename with
   an ellipsis. Their tooltips show the full source path and complete original
   filename respectively.
+- Show the progress bar of a queued vault only once its decryption has started.
 - Lock every picker, drop zone, queue mutation, password field, and option while
   `IsDecrypting` is true. A batch failure must not stop subsequent valid vaults;
   preserve each row's result and show the aggregate result after the batch.
-- Display the password-check result beside its button. Clear the verified state
+- Show the reason of a failed or invalid vault in its own row, not only in the
+  details panel.
+- Display the password-check result below the password in the pinned bar. Clear the verified state
   and metadata when the password changes.
-- Keep only the File details section beside Security and options; aggregate
+- Keep only the File details section beside Options; aggregate
   batch results belong in the bottom progress/status bar. Reset previous item
   progress and result states when a new decrypt batch starts while retaining
   already verified metadata.
@@ -215,11 +251,18 @@
   existing destination contributes no artificial throughput, and cancellation
   does not resolve the active file. Resolved failed/skipped work must still be
   removed from the ETA denominator.
-- The decryption view offers overwrite and open-folder options. Overwrite
+- A vault in parts is one queue row, added through its `.safe.001` file, with
+  the part count and total size of all parts. A missing part makes the row
+  invalid and is named in its error. Selecting only a later part asks for the
+  first one. A scanned folder with later parts but no `.001` also gives an
+  invalid row; the CLI fails that vault with `missing_volume`.
+- The decryption view offers overwrite, delete-incomplete (off by default), and
+  open-folder options. Overwrite
   applies only to `File` and individual `PerFile` vault outputs; a ZIP
   destination folder must remain new. Do not re-add the removed automatic
   collision-renaming option.
-- All `ProgressBar` controls use the application-level primary blue `#2563EB`, matching the primary encryption button.
+- All `ProgressBar` controls use the theme's `AccentBrush`.
+- Hide a status bar's progress and percentage when no work ran, such as after a scan.
 - Floor incomplete percentage labels: 99.52% displays as 99%. Display 100% only
   after the operation reports the exact completed value `1.0`.
 - PerFile encryption's overall progress is
@@ -231,7 +274,7 @@
 - Every submit-time failure on encryption, decryption, Tools, Settings, and Logs is
   shown through `IErrorDialogService`, not as inline error text.
 - The Tools page contains four compact tabs: Encrypt text, Decrypt text,
-  SHA-256 Hash, and Password generator. Encrypt/decrypt text automatically use
+  Hash, and Password generator. Encrypt/decrypt text automatically use
   the self-contained Base64URL text format. Decrypt auto-detects text through
   the decoded `SFTX` magic; otherwise it treats the input as a standalone AES
   encrypted filename. The `.safe` suffix is optional in this form. A 64-hex
@@ -239,8 +282,13 @@
   offer vault selection.
 - Encrypt text and decrypted plaintext can be copied or saved. Their suggested
   filename is `lowercase_hex(SHA256(UTF8(original content))) + ".txt"`.
-  Decrypted standalone filenames can only be copied. SHA-256 Hash supports HEX
-  and Base64 output, copy, and save.
+  Decrypted standalone filenames can only be copied. Hash offers MD5,
+  SHA-1, SHA-256 (default), SHA-384, and SHA-512 from .NET only, with HEX and
+  Base64 output, for text or for one file. The result can be copied but not
+  saved, and compared with a pasted hash. Warn that MD5 and SHA-1 are not
+  secure, and clear the result when the input changes. Hash files with
+  `FileHasher` off the UI thread, with progress and Cancel; do not read a file
+  again until the user asks.
 - Password generation uses `RandomNumberGenerator`, defaults to 10 characters,
   and accepts lengths 4–64. At least one group must be selected, and every
   selected uppercase, lowercase, number, or special-character group must occur
@@ -265,7 +313,7 @@
   recreate the Settings page.
 - Main navigation includes Encrypt, Decrypt, Folder Names, Tools, Logs,
   Settings, and About. Cache the Folder Names ViewModel. Its manifest warning
-  belongs below the action card at the bottom of its scrollable content. About
+  belongs at the bottom of its scrollable content. About
   shows product/security/privacy information, runtime details, MIT licensing,
   copyable system information, and access to the log folder.
 - Serilog is the only application logging pipeline. Write structured events to
@@ -275,6 +323,9 @@
 - Folder Names follows the Encrypt/Decrypt card layout. It always shows Encrypt
   and Decrypt, provides Open folder, uses icons on all action buttons, and locks
   conflicting controls while running. Decrypt requires a verified manifest.
+- **View names** lists the manifest's original and protected names through
+  `ReadManifestAsync`, without renaming anything. Clear the list when the folder
+  or password changes and after each operation.
 - Folder Names encryption skips excluded physical branches without creating new
   mappings and preserves every existing mapping below an excluded branch.
   Disable Folder Names decryption until all exclusions are cleared.
@@ -295,7 +346,8 @@
 - Reject unsafe lengths and KDF parameters before allocation or expensive work.
 - Encryption may clean only output or staging paths created by that encryption
   operation. Decryption must not delete anything from the output folder when a
-  vault fails or the batch is cancelled.
+  vault fails or the batch is cancelled, except the partial output of that vault
+  when the user turned on deleting incomplete output (off by default).
 - A create-new collision must never delete or modify the pre-existing file.
 - Do not use exceptions as the normal loop path for already-known PerFile
   collisions; large exception storms cause process-wide allocation and GC
@@ -317,7 +369,7 @@
   enabled, and never delete a collision after `FileMode.CreateNew` fails.
 - Retain coverage for `ReadVaultMetadataAsync`, including wrong-password
   rejection and full long-filename recovery.
-- Retain app-side folder-name tests for AES/SHA-256/MD5 round trips, incremental folders
+- Retain folder-name tests for AES/SHA-256/MD5 round trips, incremental folders
   below protected parents, excluded-branch mapping preservation, root/file
   preservation, manifest lifecycle, post-operation action enablement, and
   resumable cancellation. Retain queue tests proving that decryption exclusions

@@ -35,15 +35,15 @@
   <data name="Folder" xml:space="preserve"><value>Folder</value></data>
   <data name="EnterPath" xml:space="preserve"><value>Enter a path</value></data>
   <data name="DropEncryptSource" xml:space="preserve"><value>Drop a file or folder here</value></data>
-  <data name="EncryptSelectionHint" xml:space="preserve"><value>Select one or more files, or an entire folder to encrypt.</value></data>
+  <data name="EncryptSelectionHint" xml:space="preserve"><value>Select files, folders, or both to encrypt.</value></data>
   <data name="EncryptDropHint" xml:space="preserve"><value>The selected source will be ready for encryption.</value></data>
   <data name="SelectFile" xml:space="preserve"><value>Select file</value></data>
   <data name="CalculatingSourceInfo" xml:space="preserve"><value>Calculating...</value></data>
   <data name="SourceFileCount" xml:space="preserve"><value>{0} file(s)</value></data>
   <data name="SourceInfoUnavailable" xml:space="preserve"><value>Info unavailable</value></data>
   <data name="Files" xml:space="preserve"><value>Files</value></data>
-  <data name="DropEncryptSources" xml:space="preserve"><value>Drop files or a folder here</value></data>
-  <data name="EncryptDropHintMultiple" xml:space="preserve"><value>Each selected file will be encrypted into the output folder.</value></data>
+  <data name="DropEncryptSources" xml:space="preserve"><value>Drop files or folders here</value></data>
+  <data name="EncryptDropHintMultiple" xml:space="preserve"><value>Files can have a vault each; a folder with other items shares one vault.</value></data>
   <data name="SelectSourceFiles" xml:space="preserve"><value>Select source files</value></data>
   <data name="FilesSelected" xml:space="preserve"><value>{0} files selected</value></data>
   <data name="MultipleFilesOutput" xml:space="preserve"><value>{0} encrypted files in the output folder</value></data>
@@ -74,7 +74,7 @@
   <data name="EncryptNow" xml:space="preserve"><value>Encrypt now</value></data>
   <data name="CancelEncryptionTooltip" xml:space="preserve"><value>Cancel while encrypting, close when completed</value></data>
   <data name="DecryptData" xml:space="preserve"><value>Data to decrypt</value></data>
-  <data name="DecryptSelectionHint" xml:space="preserve"><value>Select one file, multiple files, or an entire vault folder.</value></data>
+  <data name="DecryptSelectionHint" xml:space="preserve"><value>Select one file, multiple files, or an entire vault folder. For a vault in parts, select the .safe.001 file.</value></data>
   <data name="DropDecryptSources" xml:space="preserve"><value>Drop .safe files or folders here</value></data>
   <data name="DuplicatesIgnored" xml:space="preserve"><value>Duplicate files are ignored automatically.</value></data>
   <data name="SelectFiles" xml:space="preserve"><value>Select files</value></data>
@@ -172,7 +172,7 @@
   <data name="Encrypting" xml:space="preserve"><value>Encrypting</value></data><data name="CalculatingEta" xml:space="preserve"><value>Calculating time remaining…</value></data><data name="EstimatedTimeRemaining" xml:space="preserve"><value>ETA: {0}</value></data><data name="FinalizingEncryption" xml:space="preserve"><value>Finalizing…</value></data><data name="EncryptionCompleted" xml:space="preserve"><value>Encryption completed</value></data><data name="EncryptionCompletedWithErrors" xml:space="preserve"><value>Encryption completed with errors</value></data><data name="EncryptionSucceeded" xml:space="preserve"><value>✓ Encrypted successfully: {0}</value></data><data name="EncryptionCancelled" xml:space="preserve"><value>Encryption cancelled</value></data><data name="OperationCancelled" xml:space="preserve"><value>The operation was cancelled.</value></data><data name="EncryptionFailed" xml:space="preserve"><value>Encryption failed</value></data><data name="CannotEncrypt" xml:space="preserve"><value>Unable to encrypt</value></data><data name="CannotOpenOutput" xml:space="preserve"><value>Unable to open the output folder</value></data>
   <data name="All" xml:space="preserve"><value>All</value></data><data name="Information" xml:space="preserve"><value>Information</value></data><data name="Warning" xml:space="preserve"><value>Warning</value></data><data name="Error" xml:space="preserve"><value>Error</value></data><data name="EventsCount" xml:space="preserve"><value>{0:N0} / {1:N0} events</value></data><data name="LogsCleared" xml:space="preserve"><value>Logs were cleared from the screen.</value></data><data name="ExportLogs" xml:space="preserve"><value>Export logs</value></data><data name="LogsExported" xml:space="preserve"><value>Exported {0:N0} events.</value></data><data name="CannotExportLogs" xml:space="preserve"><value>Unable to export logs</value></data><data name="CannotOpenLogFolder" xml:space="preserve"><value>Unable to open the log folder</value></data>
   <data name="NoDataSelected" xml:space="preserve"><value>No data selected</value></data><data name="Ready" xml:space="preserve"><value>Ready</value></data><data name="Invalid" xml:space="preserve"><value>Invalid</value></data><data name="Verifying" xml:space="preserve"><value>Verifying</value></data><data name="ReadyToDecrypt" xml:space="preserve"><value>Ready to decrypt</value></data><data name="VerificationFailed" xml:space="preserve"><value>Verification failed</value></data><data name="Failed" xml:space="preserve"><value>Failed</value></data><data name="Succeeded" xml:space="preserve"><value>Succeeded</value></data><data name="Cancelled" xml:space="preserve"><value>Cancelled</value></data><data name="Decrypting" xml:space="preserve"><value>Decrypting</value></data>
-  <data name="NotVerified" xml:space="preserve"><value>🔒 Not verified</value></data><data name="BatchSummary" xml:space="preserve"><value>Succeeded: {0:N0}  •  Failed: {1:N0}  •  Remaining: {2:N0}</value></data><data name="VaultModeZip" xml:space="preserve"><value>ZIP folder</value></data><data name="KdfIterations" xml:space="preserve"><value>Argon2id • {0:N0} iterations • {1:N0} MB • p={2}</value></data>
+  <data name="NotVerified" xml:space="preserve"><value>Not verified</value></data><data name="BatchSummary" xml:space="preserve"><value>Succeeded: {0:N0}  •  Failed: {1:N0}  •  Remaining: {2:N0}</value></data><data name="VaultModeZip" xml:space="preserve"><value>ZIP folder</value></data><data name="KdfIterations" xml:space="preserve"><value>Argon2id • {0:N0} iterations • {1:N0} MB • p={2}</value></data>
   <data name="CannotAddDecryptData" xml:space="preserve"><value>Unable to add decryption data</value></data><data name="SelectSafeFiles" xml:space="preserve"><value>Select one or more SafeFile vaults</value></data><data name="SelectSafeFolder" xml:space="preserve"><value>Select a folder containing .safe files</value></data><data name="NoSafeFilesFound" xml:space="preserve"><value>No .safe files were found in the selected data.</value></data><data name="ScanningVaults" xml:space="preserve"><value>Scanning vaults</value></data><data name="VaultsFound" xml:space="preserve"><value>{0:N0} vault(s) found</value></data><data name="ScanCompleted" xml:space="preserve"><value>Scan completed</value></data><data name="ScanCancelled" xml:space="preserve"><value>Scan cancelled</value></data><data name="ScanFailed" xml:space="preserve"><value>Scan failed</value></data><data name="CheckingPassword" xml:space="preserve"><value>Checking password</value></data><data name="VerificationCompleted" xml:space="preserve"><value>Verification completed</value></data><data name="VerificationCancelled" xml:space="preserve"><value>Verification cancelled</value></data><data name="DecryptCompleted" xml:space="preserve"><value>Decryption completed</value></data><data name="DecryptCompletedWithErrors" xml:space="preserve"><value>Decryption completed with errors</value></data><data name="DecryptCancelled" xml:space="preserve"><value>Decryption cancelled</value></data><data name="CannotDecrypt" xml:space="preserve"><value>Unable to decrypt</value></data>
   <data name="DecryptFolderNotConfigured" xml:space="preserve"><value>The decryption folder is not configured in Settings.</value></data><data name="DecryptSelectionRequired" xml:space="preserve"><value>Select at least one .safe file or vault folder.</value></data><data name="NoValidVaults" xml:space="preserve"><value>The list contains no valid vaults.</value></data><data name="DecryptPasswordRequired" xml:space="preserve"><value>Enter the decryption password.</value></data><data name="WrongPassword" xml:space="preserve"><value>The password is incorrect or the vault has been modified.</value></data><data name="CannotOpenOutputFolder" xml:space="preserve"><value>Unable to open the output folder</value></data>
   <data name="CancelOperation" xml:space="preserve"><value>Cancel operation</value></data><data name="CancellationRequested" xml:space="preserve"><value>Cancelling operation…</value></data><data name="KdfDetails" xml:space="preserve"><value>Argon2id • {0:N0} iterations • {1:N0} MB</value></data><data name="VerificationSummary" xml:space="preserve"><value>Verified {0:N0}/{1:N0} vaults{2}</value></data><data name="FailureSuffix" xml:space="preserve"><value> • {0:N0} failed</value></data><data name="SuccessFailureSummary" xml:space="preserve"><value>{0:N0} succeeded • {1:N0} failed</value></data><data name="CompletionSummary" xml:space="preserve"><value>✓ Completed: {0:N0} succeeded{1}</value></data><data name="BatchFailureDetails" xml:space="preserve"><value>Decrypted {0:N0} vaults successfully. {1:N0} vaults failed. Select a row to view the reason.</value></data><data name="CompletedWithErrors" xml:space="preserve"><value>Completed with errors</value></data><data name="OutputAlreadyExists" xml:space="preserve"><value>The output already exists. Enable overwrite or remove the existing output.</value></data><data name="UnsupportedVaultMode" xml:space="preserve"><value>Vault mode {0} is not supported.</value></data><data name="EncryptedFileNamesSuffix" xml:space="preserve"><value>{0} (file names will be encrypted)</value></data><data name="EncryptedFileNamePlaceholder" xml:space="preserve"><value>[Encrypted file name].safe</value></data><data name="EncryptedFolderNamePlaceholder" xml:space="preserve"><value>[Encrypted folder name].safe</value></data><data name="CorruptData" xml:space="preserve"><value>Incorrect password or corrupt data: {0}</value></data>
@@ -181,10 +181,10 @@
   <data name="NavTools" xml:space="preserve"><value>Tools</value></data>
   <data name="PageTools" xml:space="preserve"><value>Tools</value></data>
   <data name="ToolsTitle" xml:space="preserve"><value>Security tools</value></data>
-  <data name="ToolsDescription" xml:space="preserve"><value>Encrypt and decrypt text, calculate SHA-256 hashes, and generate secure random passwords.</value></data>
+  <data name="ToolsDescription" xml:space="preserve"><value>Encrypt and decrypt text, calculate hashes, and generate secure random passwords.</value></data>
   <data name="ToolsEncryptTextTab" xml:space="preserve"><value>Encrypt text</value></data>
   <data name="ToolsDecryptTextTab" xml:space="preserve"><value>Decrypt text</value></data>
-  <data name="ToolsSha256Tab" xml:space="preserve"><value>SHA-256 Hash</value></data>
+  <data name="ToolsHashTab" xml:space="preserve"><value>Hash</value></data>
   <data name="ToolsPasswordGeneratorTab" xml:space="preserve"><value>Password generator</value></data>
   <data name="ToolsTextToEncrypt" xml:space="preserve"><value>Text to encrypt</value></data>
   <data name="ToolsTextLimitHint" xml:space="preserve"><value>UTF-8 text, up to 1,000,000 characters.</value></data>
@@ -202,10 +202,10 @@
   <data name="ToolsDecryptText" xml:space="preserve"><value>Decrypt</value></data>
   <data name="ToolsDecryptedResult" xml:space="preserve"><value>Decrypted result</value></data>
   <data name="ToolsTextToHash" xml:space="preserve"><value>Text to hash</value></data>
-  <data name="ToolsShaHint" xml:space="preserve"><value>SHA-256 is one-way and cannot be decrypted.</value></data>
+  <data name="ToolsHashHint" xml:space="preserve"><value>A hash is one-way and cannot be decrypted.</value></data>
   <data name="ToolsOutputFormat" xml:space="preserve"><value>Output format</value></data>
-  <data name="ToolsCalculateSha" xml:space="preserve"><value>Calculate SHA-256</value></data>
-  <data name="ToolsShaResult" xml:space="preserve"><value>SHA-256 result</value></data>
+  <data name="ToolsCalculateHash" xml:space="preserve"><value>Calculate hash</value></data>
+  <data name="ToolsHashResult" xml:space="preserve"><value>Hash result</value></data>
   <data name="ToolsPasswordGenerator" xml:space="preserve"><value>Random password generator</value></data>
   <data name="ToolsPasswordGeneratorHint" xml:space="preserve"><value>Each selected character group is guaranteed to appear at least once.</value></data>
   <data name="ToolsPasswordLength" xml:space="preserve"><value>Password length</value></data>
@@ -223,7 +223,7 @@
   <data name="ToolsTextDecrypted" xml:space="preserve"><value>Text decrypted successfully.</value></data>
   <data name="ToolsFileNameDecrypted" xml:space="preserve"><value>Filename decrypted successfully.</value></data>
   <data name="ToolsOperationFailed" xml:space="preserve"><value>Operation failed.</value></data>
-  <data name="ToolsHashCalculated" xml:space="preserve"><value>SHA-256 calculated.</value></data>
+  <data name="ToolsHashCalculated" xml:space="preserve"><value>{0} calculated.</value></data>
   <data name="ToolsPasswordGenerated" xml:space="preserve"><value>Password generated.</value></data>
   <data name="ToolsCopied" xml:space="preserve"><value>Copied to clipboard.</value></data>
   <data name="ToolsSaved" xml:space="preserve"><value>Saved successfully.</value></data>
@@ -234,7 +234,7 @@
   <data name="PasswordTooShort" xml:space="preserve"><value>Password must contain at least {0} characters.</value></data>
   <data name="CannotEncryptText" xml:space="preserve"><value>Unable to encrypt text</value></data>
   <data name="CannotDecryptText" xml:space="preserve"><value>Unable to decrypt text</value></data>
-  <data name="CannotCalculateSha" xml:space="preserve"><value>Unable to calculate SHA-256</value></data>
+  <data name="CannotCalculateHash" xml:space="preserve"><value>Unable to calculate the hash</value></data>
   <data name="CannotGeneratePassword" xml:space="preserve"><value>Unable to generate password</value></data>
   <data name="CannotCopyResult" xml:space="preserve"><value>Unable to copy result</value></data>
   <data name="CannotSaveResult" xml:space="preserve"><value>Unable to save result</value></data>
@@ -284,4 +284,50 @@
   <data name="ExcludeReparseNotAllowed" xml:space="preserve"><value>A symbolic link, junction, or reparse point cannot be excluded.</value></data>
   <data name="ExcludeSourceRootNotAllowed" xml:space="preserve"><value>A selected source root cannot be excluded.</value></data>
   <data name="ExcludeOutsideSource" xml:space="preserve"><value>Every excluded folder must be inside a selected source folder.</value></data>
+  <data name="VaultPartCount" xml:space="preserve"><value>{0:N0} part(s)</value></data>
+  <data name="VaultPartMissing" xml:space="preserve"><value>Part {0} is missing. Put it in the same folder as the other parts, remove the vault from the list, then add it again.</value></data>
+  <data name="VaultFirstPartRequired" xml:space="preserve"><value>Select the first part, {0}, instead. The other parts are read automatically.</value></data>
+  <data name="DeleteIncompleteOutput" xml:space="preserve"><value>Delete partial output if decryption fails or is cancelled</value></data>
+  <data name="DeleteIncompleteOutputHint" xml:space="preserve"><value>The partial file or partly extracted folder is deleted permanently. When this is off, it is kept.</value></data>
+  <data name="DecryptOptions" xml:space="preserve"><value>Options</value></data>
+  <data name="MultipleFilesProcessing" xml:space="preserve"><value>Several items</value></data>
+  <data name="OneVaultPerFile" xml:space="preserve"><value>One vault per file</value></data>
+  <data name="BundleFiles" xml:space="preserve"><value>One vault for all</value></data>
+  <data name="BundleFilesHint" xml:space="preserve"><value>Decrypting the vault gives a folder with all the items.</value></data>
+  <data name="BundleName" xml:space="preserve"><value>Vault name</value></data>
+  <data name="BundleNameInvalid" xml:space="preserve"><value>Enter a valid name for the vault.</value></data>
+  <data name="BundleDuplicateName" xml:space="preserve"><value>Two selected items are named {0}. Items in one vault need different names.</value></data>
+  <data name="SplitVault" xml:space="preserve"><value>Split into parts of at most</value></data>
+  <data name="SplitVaultHint" xml:space="preserve"><value>Writes name.safe.001, .002, … Keep every part in one folder: decryption needs all of them.</value></data>
+  <data name="VolumeSize" xml:space="preserve"><value>Part size</value></data>
+  <data name="EncryptionSucceededInParts" xml:space="preserve"><value>✓ Encrypted successfully: {0} ({1:N0} part(s)).</value></data>
+  <data name="FileNamesGroup" xml:space="preserve"><value>File names</value></data>
+  <data name="PasswordStrength" xml:space="preserve"><value>Password strength</value></data>
+  <data name="FolderStatisticsEmpty" xml:space="preserve"><value>Select a folder to see its status.</value></data>
+  <data name="BundleFolderHint" xml:space="preserve"><value>The vault is named by the chosen method. Decrypting it gives the folder “{0}”.</value></data>
+  <data name="ToolsHashAlgorithm" xml:space="preserve"><value>Algorithm</value></data>
+  <data name="ToolsLegacyHashHint" xml:space="preserve"><value>MD5 and SHA-1 are no longer secure. Use them only to compare with an existing hash.</value></data>
+  <data name="ShowFolderNameMap" xml:space="preserve"><value>View names</value></data>
+  <data name="FolderNameMap" xml:space="preserve"><value>Folder names in the manifest</value></data>
+  <data name="FolderNameMapHint" xml:space="preserve"><value>View only. No folder is renamed.</value></data>
+  <data name="FolderNameMapSearch" xml:space="preserve"><value>Search original or protected names...</value></data>
+  <data name="FolderNameMapCount" xml:space="preserve"><value>{0:N0} / {1:N0} folder(s)</value></data>
+  <data name="FolderOriginalName" xml:space="preserve"><value>Original name</value></data>
+  <data name="FolderProtectedName" xml:space="preserve"><value>Protected name</value></data>
+  <data name="FolderNameMapNoMatch" xml:space="preserve"><value>No matching folder.</value></data>
+  <data name="FolderNameMapCannotRead" xml:space="preserve"><value>Unable to read the folder names</value></data>
+  <data name="ItemsSelected" xml:space="preserve"><value>{0} items selected</value></data>
+  <data name="SeveralItems" xml:space="preserve"><value>Files and folders</value></data>
+  <data name="AddSources" xml:space="preserve"><value>Add</value></data>
+  <data name="AddSourcesHint" xml:space="preserve"><value>Add more files or folders to the selection</value></data>
+  <data name="AddFiles" xml:space="preserve"><value>Add files</value></data>
+  <data name="MixedBundleHint" xml:space="preserve"><value>The selection includes a folder, so everything goes into one vault.</value></data>
+  <data name="ToolsContentToHash" xml:space="preserve"><value>Content to hash</value></data>
+  <data name="ToolsHashText" xml:space="preserve"><value>Text</value></data>
+  <data name="ToolsDropHashFile" xml:space="preserve"><value>Drop a file here, or select one.</value></data>
+  <data name="ToolsSelectHashFile" xml:space="preserve"><value>Select a file to hash</value></data>
+  <data name="ToolsExpectedHash" xml:space="preserve"><value>Compare with a hash you have (optional)</value></data>
+  <data name="ToolsExpectedHashHint" xml:space="preserve"><value>Paste the published hash here</value></data>
+  <data name="ToolsHashMatches" xml:space="preserve"><value>The hashes match.</value></data>
+  <data name="ToolsHashDiffers" xml:space="preserve"><value>The hashes do not match. Check that the algorithm is the same.</value></data>
 </root>

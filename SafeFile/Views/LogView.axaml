@@ -7,55 +7,68 @@
              x:DataType="vm:LogViewModel"
              Foreground="{DynamicResource PrimaryTextBrush}">
   <Grid Margin="24,16,24,24" RowDefinitions="Auto,12,*">
-    <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="14">
-      <Grid ColumnDefinitions="Auto,Auto,Auto,12,160,*,Auto,Auto"
-            ColumnSpacing="8">
-        <Button Grid.Column="0" Theme="{StaticResource OutlinedButtonTheme}"
-                Command="{Binding ClearCommand}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Data="{StaticResource CancelCircleIcon}"
-                      Width="14" Height="14"/>
-            <TextBlock Text="{loc:Tr ClearLogs}"/>
-          </StackPanel>
-        </Button>
-        <Button Grid.Column="1" Theme="{StaticResource OutlinedButtonTheme}"
-                Command="{Binding ExportCommand}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <TextBlock Text="⇩" FontSize="16"/>
-            <TextBlock Text="{loc:Tr ExportToFile}"/>
-          </StackPanel>
-        </Button>
-        <Button Grid.Column="2" Theme="{StaticResource OutlinedButtonTheme}"
-                Command="{Binding OpenLogFolderCommand}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Data="{StaticResource FolderIcon}"
-                      Width="14" Height="14"/>
-            <TextBlock Text="{loc:Tr OpenLogFolder}"/>
-          </StackPanel>
-        </Button>
-
-        <ComboBox Grid.Column="4" ItemsSource="{Binding LevelOptions}"
+    <Border Classes="card" Padding="14">
+      <Grid ColumnDefinitions="*,170,Auto" ColumnSpacing="10"
+            RowDefinitions="40,36" RowSpacing="10">
+        <TextBox Text="{Binding SearchText}"
+                 VerticalAlignment="Stretch" VerticalContentAlignment="Center"
+                 AutomationProperties.Name="{loc:Tr SearchLogs}"
+                 PlaceholderText="{loc:Tr SearchLogs}">
+          <TextBox.InnerLeftContent>
+            <PathIcon Classes="input-icon" Data="{StaticResource SearchIcon}"/>
+          </TextBox.InnerLeftContent>
+        </TextBox>
+        <ComboBox Grid.Column="1" ItemsSource="{Binding LevelOptions}"
                   SelectedItem="{Binding SelectedLevel}"
+                  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                  AutomationProperties.Name="{loc:Tr LogLevel}"
                   PlaceholderText="{loc:Tr LogLevel}"/>
-        <TextBox Grid.Column="5" Text="{Binding SearchText}" MinWidth="180"
-                 PlaceholderText="{loc:Tr SearchLogs}"/>
-        <TextBlock Grid.Column="6" Text="{Binding EntryCountText}"
-                   Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11"
-                   VerticalAlignment="Center" TextWrapping="NoWrap"/>
-        <CheckBox Grid.Column="7" Content="{loc:Tr AutoScroll}"
+        <CheckBox Grid.Column="2" Content="{loc:Tr AutoScroll}"
                   IsChecked="{Binding AutoScroll}"
                   VerticalAlignment="Center"/>
+
+        <StackPanel Grid.Row="1" Grid.ColumnSpan="2"
+                    Orientation="Horizontal" Spacing="8">
+          <Button Theme="{StaticResource OutlinedButtonTheme}"
+                  Command="{Binding ClearCommand}" AutomationProperties.Name="{loc:Tr ClearLogs}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource CancelCircleIcon}"
+                        Width="14" Height="14"/>
+              <TextBlock Text="{loc:Tr ClearLogs}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Theme="{StaticResource OutlinedButtonTheme}"
+                  Command="{Binding ExportCommand}" AutomationProperties.Name="{loc:Tr ExportToFile}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource DownloadIcon}"
+                        Width="14" Height="14"/>
+              <TextBlock Text="{loc:Tr ExportToFile}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Theme="{StaticResource OutlinedButtonTheme}"
+                  Command="{Binding OpenLogFolderCommand}" AutomationProperties.Name="{loc:Tr OpenLogFolder}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource FolderIcon}"
+                        Width="14" Height="14"/>
+              <TextBlock Text="{loc:Tr OpenLogFolder}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+        <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding EntryCountText}"
+                   Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
+                   HorizontalAlignment="Right" VerticalAlignment="Center"
+                   TextWrapping="NoWrap"/>
       </Grid>
     </Border>
 
-    <Border Grid.Row="2" Background="#171717" BorderBrush="#374151"
+    <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1" CornerRadius="8" ClipToBounds="True">
       <Grid RowDefinitions="34,*">
-        <Border Background="#24262B" BorderBrush="#374151"
+        <Border Background="{DynamicResource SubtleSurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="0,0,0,1" Padding="12,7">
           <Grid>
             <TextBlock Text="safefile-.log" FontFamily="Consolas"
-                       FontSize="11" Foreground="#CBD5E1"/>
+                       FontSize="12" Foreground="{DynamicResource TertiaryTextBrush}"/>
           </Grid>
         </Border>
 
@@ -68,15 +81,18 @@
               <DataTemplate x:DataType="models:LogEntry">
                 <Grid ColumnDefinitions="178,48,*" Margin="0,2">
                   <TextBlock Text="{Binding TimestampText}"
-                             FontFamily="Consolas" FontSize="11"
-                             Foreground="#94A3B8"/>
+                             FontFamily="Consolas" FontSize="12"
+                             Foreground="{DynamicResource SecondaryTextBrush}"/>
                   <TextBlock Grid.Column="1" Text="{Binding LevelText}"
-                             FontFamily="Consolas" FontSize="11"
+                             FontFamily="Consolas" FontSize="12"
                              FontWeight="SemiBold"
-                             Foreground="{Binding LevelForeground}"/>
+                             Classes="status"
+                             Classes.active="{Binding IsInformation}"
+                             Classes.warning="{Binding IsWarning}"
+                             Classes.error="{Binding IsError}"/>
                   <TextBlock Grid.Column="2" Text="{Binding FullMessage}"
-                             FontFamily="Consolas" FontSize="11"
-                             Foreground="#F3F4F6"
+                             FontFamily="Consolas" FontSize="12"
+                             Foreground="{DynamicResource PrimaryTextBrush}"
                              TextWrapping="NoWrap"/>
                 </Grid>
               </DataTemplate>
@@ -86,11 +102,11 @@
       </Grid>
     </Border>
 
-    <Border Grid.Row="2" Background="#171717" CornerRadius="8"
+    <Border Grid.Row="2" CornerRadius="8"
             IsHitTestVisible="False"
             IsVisible="{Binding !HasEntries}">
       <TextBlock Text="{loc:Tr NoLogEvents}"
-                 Foreground="#94A3B8"
+                 Foreground="{DynamicResource SecondaryTextBrush}"
                  HorizontalAlignment="Center"
                  VerticalAlignment="Center"/>
     </Border>

@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using SafeFile.ViewModels;
-using System;
 using System.IO;
 using System.Linq;
 
@@ -69,10 +68,7 @@ public partial class DecryptView : UserControl
     private static bool IsAcceptedPath(string? path) =>
         !string.IsNullOrWhiteSpace(path) &&
         (Directory.Exists(path) ||
-         string.Equals(
-             Path.GetExtension(path),
-             ".safe",
-             StringComparison.OrdinalIgnoreCase));
+         DecryptViewModel.IsVaultOrPartPath(path));
 
     private void ResetDragState()
     {
