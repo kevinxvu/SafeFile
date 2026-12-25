@@ -74,7 +74,7 @@
   <data name="EncryptNow" xml:space="preserve"><value>Encrypt now</value></data>
   <data name="CancelEncryptionTooltip" xml:space="preserve"><value>Cancel while encrypting, close when completed</value></data>
   <data name="DecryptData" xml:space="preserve"><value>Data to decrypt</value></data>
-  <data name="DecryptSelectionHint" xml:space="preserve"><value>Select one file, multiple files, or an entire vault folder.</value></data>
+  <data name="DecryptSelectionHint" xml:space="preserve"><value>Select one file, multiple files, or an entire vault folder. For a vault in parts, select the .safe.001 file.</value></data>
   <data name="DropDecryptSources" xml:space="preserve"><value>Drop .safe files or folders here</value></data>
   <data name="DuplicatesIgnored" xml:space="preserve"><value>Duplicate files are ignored automatically.</value></data>
   <data name="SelectFiles" xml:space="preserve"><value>Select files</value></data>
@@ -284,4 +284,9 @@
   <data name="ExcludeReparseNotAllowed" xml:space="preserve"><value>A symbolic link, junction, or reparse point cannot be excluded.</value></data>
   <data name="ExcludeSourceRootNotAllowed" xml:space="preserve"><value>A selected source root cannot be excluded.</value></data>
   <data name="ExcludeOutsideSource" xml:space="preserve"><value>Every excluded folder must be inside a selected source folder.</value></data>
+  <data name="VaultPartCount" xml:space="preserve"><value>{0:N0} part(s)</value></data>
+  <data name="VaultPartMissing" xml:space="preserve"><value>Part {0} is missing. Put it in the same folder as the other parts, remove the vault from the list, then add it again.</value></data>
+  <data name="VaultFirstPartRequired" xml:space="preserve"><value>Select the first part, {0}, instead. The other parts are read automatically.</value></data>
+  <data name="DeleteIncompleteOutput" xml:space="preserve"><value>Delete partial output if decryption fails or is cancelled</value></data>
+  <data name="DeleteIncompleteOutputHint" xml:space="preserve"><value>The partial file or partly extracted folder is deleted permanently. When this is off, it is kept.</value></data>
 </root>

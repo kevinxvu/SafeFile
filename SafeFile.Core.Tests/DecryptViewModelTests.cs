@@ -1,7 +1,11 @@
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using Avalonia.Platform.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
 using SafeFile.Core.Crypto;
 using SafeFile.Core.IO;
+using SafeFile.Core.Models;
 using SafeFile.Core.Services;
 using SafeFile.Services;
 using SafeFile.ViewModels;
@@ -52,6 +56,125 @@ public sealed class DecryptViewModelTests
 
         await viewModel.ClearExcludedFoldersCommand.ExecuteAsync(null);
         Assert.Equal(2, viewModel.Items.Count);
+    }
+
+    [Fact]
+    public async Task VaultInParts_IsOneRow_AndDecrypts()
+    {
+        using var temp = new TempDirectory();
+        var (firstPart, content) = await CreateVaultInPartsAsync(temp.Path);
+        var parts = VaultVolumes.FindParts(firstPart);
+        var errors = new RecordingErrorDialog();
+        var viewModel = CreateViewModel(temp.Path, errors);
+
+        // The folder, and every part selected at once, give the same single row.
+        await viewModel.AddDroppedSourcesAsync([Path.GetDirectoryName(firstPart)!]);
+        await viewModel.AddDroppedSourcesAsync(parts);
+
+        var item = Assert.Single(viewModel.Items);
+        Assert.Empty(errors.Messages);
+        Assert.True(item.IsValid);
+        Assert.Equal(parts.Count, item.PartCount);
+        Assert.Equal(parts.Sum(part => new FileInfo(part).Length), item.VaultSizeBytes);
+
+        viewModel.Password = PartsPassword;
+        await viewModel.DecryptCommand.ExecuteAsync(null);
+
+        Assert.Empty(errors.Messages);
+        Assert.Equal(content, await File.ReadAllBytesAsync(
+            Path.Combine(viewModel.OutputPath, "movie.bin")));
+    }
+
+    [Fact]
+    public async Task VaultInParts_MissingPart_IsInvalidAndNamed()
+    {
+        using var temp = new TempDirectory();
+        var (firstPart, _) = await CreateVaultInPartsAsync(temp.Path);
+        var second = VaultVolumes.FindParts(firstPart)[1];
+        File.Delete(second);
+        var viewModel = CreateViewModel(temp.Path, new RecordingErrorDialog());
+
+        await viewModel.AddDroppedSourcesAsync([firstPart]);
+
+        var item = Assert.Single(viewModel.Items);
+        Assert.False(item.IsValid);
+        Assert.Contains(Path.GetFileName(second), item.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task VaultInParts_OnlyLaterPartSelected_AsksForTheFirst()
+    {
+        using var temp = new TempDirectory();
+        var (firstPart, _) = await CreateVaultInPartsAsync(temp.Path);
+        var errors = new RecordingErrorDialog();
+        var viewModel = CreateViewModel(temp.Path, errors);
+
+        await viewModel.AddDroppedSourcesAsync([VaultVolumes.FindParts(firstPart)[1]]);
+
+        Assert.Empty(viewModel.Items);
+        Assert.Contains(Path.GetFileName(firstPart), Assert.Single(errors.Messages));
+        Assert.False(viewModel.IsBusy);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedDecrypt_DeletesPartialOutputOnlyWhenAsked(bool delete)
+    {
+        using var temp = new TempDirectory();
+        var (firstPart, _) = await CreateVaultInPartsAsync(temp.Path);
+        var errors = new RecordingErrorDialog();
+        var viewModel = CreateViewModel(temp.Path, errors);
+        await viewModel.AddDroppedSourcesAsync([firstPart]);
+        viewModel.Password = PartsPassword;
+        Assert.False(viewModel.DeleteIncompleteOutput);
+        viewModel.DeleteIncompleteOutput = delete;
+        // The last part goes away after the scan, so decryption fails midway.
+        var last = VaultVolumes.FindParts(firstPart)[^1];
+        File.Delete(last);
+
+        await viewModel.DecryptCommand.ExecuteAsync(null);
+
+        Assert.Contains(Path.GetFileName(last), Assert.Single(viewModel.Items).ErrorMessage);
+        Assert.Single(errors.Messages);
+        Assert.Equal(!delete, File.Exists(Path.Combine(viewModel.OutputPath, "movie.bin")));
+    }
+
+    private const string PartsPassword = "decrypt-parts-password";
+
+    private static async Task<(string FirstPart, byte[] Content)> CreateVaultInPartsAsync(string root)
+    {
+        const int chunk = 1_048_576;
+        var source = Path.Combine(root, "movie.bin");
+        var content = RandomNumberGenerator.GetBytes(3 * chunk + 12_345);
+        await File.WriteAllBytesAsync(source, content);
+        var vaults = Directory.CreateDirectory(Path.Combine(root, "vaults")).FullName;
+        var encryptor = new FileEncryptor(consumerThreads: 2)
+        {
+            VolumeSizeBytes = VaultVolumes.MinimumVolumeSize(chunk)
+        };
+        var firstPart = await encryptor.EncryptFileAsync(
+            source, Path.Combine(vaults, "movie.bin.safe"),
+            Encoding.UTF8.GetBytes(PartsPassword), chunk, FastKdf);
+        Assert.Equal(3, VaultVolumes.FindParts(firstPart).Count);
+        return (firstPart, content);
+    }
+
+    /// <summary>A view model that decrypts below <paramref name="root"/>, not into the user's folder.</summary>
+    private static DecryptViewModel CreateViewModel(string root, IErrorDialogService errors)
+    {
+        var viewModel = new DecryptViewModel(
+            new StubFilePicker(), errors, new SettingsService(),
+            NullLogger<FileEncryptor>.Instance)
+        {
+            OpenFolderWhenDone = false
+        };
+        var output = Path.Combine(root, "output");
+        typeof(DecryptViewModel)
+            .GetField("_settings", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(viewModel, new AppSettings { DefaultDecryptOutputPath = output, MaxThreads = 2 });
+        Assert.Equal(output, viewModel.OutputPath);
+        return viewModel;
     }
 
     [Fact]

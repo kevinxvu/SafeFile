@@ -55,10 +55,14 @@ Select one or more files, or a folder, enter a password, and choose a mode:
 
 ### Decrypt
 
-Add one vault, multiple vaults, or a folder to scan recursively. The queue shows
+Add one vault, multiple vaults, or a folder to scan recursively. For a vault in
+parts, add its `.safe.001` file; the other parts are read from the same folder. The queue shows
 each vault's name, authenticated original name, size, progress, and result.
 Large-folder scanning runs away from the UI thread so the window stays
 responsive.
+
+If decryption fails or is cancelled, the partial output is kept unless
+**Delete partial output if decryption fails or is cancelled** is on.
 
 ![SafeFile batch decrypt and vault details](docs/images/decrypt-screen.png)
 

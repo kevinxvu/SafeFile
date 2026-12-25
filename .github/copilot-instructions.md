@@ -54,8 +54,10 @@
   uncompressed bytes written. Throttle callbacks to 0.1% increments and report
   100% only after extraction completes.
 - `EncryptFolderPerFileAsync` / `DecryptFolderPerFileAsync`: one `VaultMode.PerFile` vault per regular file while preserving relative paths. AES, SHA-256, or MD5 protects each visible vault name; decrypt reads the header and restores the authenticated AES-encrypted name stored inside each vault.
-- A failed or cancelled decrypt must not delete files or directories from the
-  configured output folder. Preserve completed outputs and any partial output
+- By default a failed or cancelled decrypt must not delete files or directories
+  from the configured output folder. Only when the user opts in through
+  `DeleteIncompleteDecryptionOutput` may it delete the partial output it created
+  itself. Otherwise preserve completed outputs and any partial output
   produced before the failure so the UI can report each vault independently.
 - `PerFileProgress` reports the source path, per-file percentage, and a
   structured `PerFileResult`: `InProgress`, `Succeeded`,
@@ -215,7 +217,12 @@
   existing destination contributes no artificial throughput, and cancellation
   does not resolve the active file. Resolved failed/skipped work must still be
   removed from the ETA denominator.
-- The decryption view offers overwrite and open-folder options. Overwrite
+- A vault in parts is one queue row, added through its `.safe.001` file, with
+  the part count and total size of all parts. A missing part makes the row
+  invalid and is named in its error. Selecting only a later part asks for the
+  first one.
+- The decryption view offers overwrite, delete-incomplete (off by default), and
+  open-folder options. Overwrite
   applies only to `File` and individual `PerFile` vault outputs; a ZIP
   destination folder must remain new. Do not re-add the removed automatic
   collision-renaming option.
@@ -295,7 +302,8 @@
 - Reject unsafe lengths and KDF parameters before allocation or expensive work.
 - Encryption may clean only output or staging paths created by that encryption
   operation. Decryption must not delete anything from the output folder when a
-  vault fails or the batch is cancelled.
+  vault fails or the batch is cancelled, except the partial output of that vault
+  when the user turned on deleting incomplete output (off by default).
 - A create-new collision must never delete or modify the pre-existing file.
 - Do not use exceptions as the normal loop path for already-known PerFile
   collisions; large exception storms cause process-wide allocation and GC

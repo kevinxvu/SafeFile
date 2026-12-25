@@ -291,7 +291,14 @@ UI inputs:
 Core decrypts to a temporary seekable ZIP and extracts directly into
 `destinationFolder`, validating every extraction path. If extraction fails or
 is cancelled, successfully written and partial output remains available; Core
-does not remove the destination folder.
+does not remove the destination folder unless
+`FileEncryptor.DeleteIncompleteDecryptionOutput` is set. That option, off by
+default, also deletes the partial file of a failed or cancelled file decryption.
+
+A vault in parts (`x.safe.001`, `x.safe.002`, ...) is decrypted by passing its
+first part as `sourcePath`. `VaultVolumes.Inspect` gives the parts, their total
+size, and the first missing part without a password; decrypting a set that ends
+early throws `MissingVolumeException`.
 
 Progress is monotonic across both ZIP-decryption stages. Decrypting the vault
 to the temporary ZIP reports from 0% through 60% based on encrypted source

@@ -18,7 +18,13 @@ public sealed partial class DecryptQueueItem : ObservableObject
     public string VaultSizeText { get; }
     public DateTime LastModifiedUtc { get; }
     public VaultHeader? Header { get; }
-    public bool IsValid => Header is not null;
+    /// <summary>Number of parts of a vault in parts (<c>x.safe.001</c>, ...); 0 for a single file.</summary>
+    public int PartCount { get; }
+    public bool HasParts => PartCount > 0;
+    public string PartsText { get; }
+    /// <summary>True when a part of the vault was not found, so it cannot be decrypted.</summary>
+    public bool IsMissingPart { get; }
+    public bool IsValid => Header is not null && !IsMissingPart;
 
     [ObservableProperty] private int _sequenceNumber;
     [ObservableProperty] private string _originalFileName = L("NotVerified");
@@ -44,7 +50,9 @@ public sealed partial class DecryptQueueItem : ObservableObject
         VaultHeader? header,
         string initialStatus,
         string initialError,
-        Action<DecryptQueueItem> remove)
+        Action<DecryptQueueItem> remove,
+        int partCount = 0,
+        bool isMissingPart = false)
     {
         SourcePath = sourcePath;
         VaultName = System.IO.Path.GetFileName(
@@ -55,10 +63,15 @@ public sealed partial class DecryptQueueItem : ObservableObject
         VaultSizeText = vaultSizeText;
         LastModifiedUtc = lastModifiedUtc;
         Header = header;
+        PartCount = partCount;
+        PartsText = partCount > 0
+            ? LocalizationService.Instance.Format("VaultPartCount", partCount)
+            : "";
+        IsMissingPart = isMissingPart;
         Status = initialStatus;
         ErrorMessage = initialError;
-        OriginalFileName = header is null ? "—" : L("NotVerified");
-        StatusForeground = header is null ? "#DC2626" : "#4B5563";
+        OriginalFileName = IsValid ? L("NotVerified") : "—";
+        StatusForeground = IsValid ? "#4B5563" : "#DC2626";
         _remove = remove;
         RemoveCommand = new RelayCommand(() => _remove(this));
     }

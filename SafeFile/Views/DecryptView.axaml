@@ -189,11 +189,17 @@
                                  HorizontalAlignment="Center"
                                  VerticalAlignment="Center"
                                  Foreground="{DynamicResource SecondaryTextBrush}"/>
-                      <TextBlock Grid.Column="2" Text="{Binding VaultName}"
-                                 TextTrimming="CharacterEllipsis"
-                                 ClipToBounds="True"
-                                 VerticalAlignment="Center"
-                                 ToolTip.Tip="{Binding VaultName}"/>
+                      <StackPanel Grid.Column="2" Spacing="1"
+                                  VerticalAlignment="Center"
+                                  ClipToBounds="True">
+                        <TextBlock Text="{Binding VaultName}"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding VaultName}"/>
+                        <TextBlock Text="{Binding PartsText}"
+                                   IsVisible="{Binding HasParts}"
+                                   FontSize="10"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+                      </StackPanel>
                       <TextBlock Grid.Column="4"
                                  Text="{Binding OriginalFileName}"
                                  TextTrimming="CharacterEllipsis"
@@ -277,11 +283,18 @@
               <Border Background="{DynamicResource SubtleSurfaceBrush}"
                       BorderBrush="{DynamicResource BorderBrush}"
                       BorderThickness="1" CornerRadius="6" Padding="12">
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="16"
+                      RowDefinitions="Auto,Auto" RowSpacing="4">
                   <CheckBox Content="{loc:Tr OverwriteExisting}"
                             IsChecked="{Binding OverwriteExisting}"/>
                   <CheckBox Grid.Column="1" Content="{loc:Tr OpenFolderOnCompletion}"
                             IsChecked="{Binding OpenFolderWhenDone}"/>
+                  <CheckBox Grid.Row="1" Grid.ColumnSpan="2"
+                            ToolTip.Tip="{loc:Tr DeleteIncompleteOutputHint}"
+                            IsChecked="{Binding DeleteIncompleteOutput}">
+                    <TextBlock Text="{loc:Tr DeleteIncompleteOutput}"
+                               TextWrapping="Wrap"/>
+                  </CheckBox>
                 </Grid>
               </Border>
 
