@@ -30,7 +30,7 @@ Empty directories are not preserved.
 Core also provides non-vault utilities:
 
 - `TextCryptoService` encrypts and decrypts portable authenticated text and
-  calculates SHA-256 for UTF-8 text;
+  calculates MD5, SHA-1, SHA-256, SHA-384, and SHA-512 for UTF-8 text;
 - `PasswordGenerator` creates cryptographically random passwords while
   guaranteeing that every selected character group occurs at least once.
 
@@ -467,15 +467,18 @@ checking the decoded `SFTX` magic and version. The desktop Tools form uses this
 to distinguish encrypted text from standalone AES-encrypted filenames without
 asking the user to choose an input type.
 
-### 4.10 SHA-256 text hashing
+### 4.10 Text hashing
 
 ```csharp
-var hex = TextCryptoService.ComputeSha256Hex(content);
-var base64 = TextCryptoService.ComputeSha256Base64(content);
+var hex = TextCryptoService.ComputeHashHex(content, TextHashAlgorithm.Sha512);
+var base64 = TextCryptoService.ComputeHashBase64(content, TextHashAlgorithm.Sha512);
 ```
 
-Both methods hash strict UTF-8 bytes and enforce the same 1,000,000-character
-limit. SHA-256 is one-way and is not an encryption or password-based operation.
+`TextHashAlgorithm` offers `Md5`, `Sha1`, `Sha256`, `Sha384`, and `Sha512`.
+`ComputeSha256Hex` and `ComputeSha256Base64` are shortcuts for SHA-256.
+All methods hash strict UTF-8 bytes and enforce the same 1,000,000-character
+limit. A hash is one-way and is not an encryption or password-based operation.
+MD5 and SHA-1 are only for comparing with existing hashes, not for security.
 
 ### 4.11 Generate a password
 
@@ -560,7 +563,7 @@ without sensitive content.
 - Decrypt auto-detects current or legacy text payloads and standalone AES
   filenames; `.safe` is optional. SHA-256 and MD5 names are not reversible and no vault
   picker is offered.
-- Text and hashes support copy/save; recovered filenames are copy-only. Text
+- Text supports copy/save; hashes and recovered filenames are copy-only. Text
   save names are `lowercase_hex(SHA256(UTF8(original content))) + ".txt"`.
 - Tools never logs input, output, hashes, passwords, or generated passwords.
 
